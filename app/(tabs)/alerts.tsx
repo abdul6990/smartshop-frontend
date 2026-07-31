@@ -1,0 +1,180 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
+import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
+import { GlowCard } from '../../components/ui/GlowCard';
+import { SkeletonCard } from '../../components/ui/SkeletonLoader';
+import { API } from '../../constants/api-config';
+import { getUserId } from '../../utils/auth';
+
+export default function Alerts() {
+  const [alerts, setAlerts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchAlerts = async () => {
+    try {
+      const userId = await getUserId() || "00000000-0000-0000-0000-000000000000";
+      const res = await fetch(API.alerts(userId));
+      const data = await res.json();
+      if (data.alerts) setAlerts(data.alerts);
+    } catch (error) {
+      console.error("Failed to fetch alerts:", error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAlerts();
+  }, []);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchAlerts();
+  };
+
+  const markRead = async (id: string, index: number) => {
+    try {
+      await fetch(API.alertRead(id), { method: 'POST' });
+      const newAlerts = [...alerts];
+      newAlerts[index].notification_sent = true; // reusing this as 'read' flag for UI
+      setAlerts(newAlerts);
+    } catch(e) {}
+  };
+
+  const renderContent = () => {
+    if (loading) {
+      return (
+        <View style={styles.grid}>
+          <SkeletonCard />
+        </View>
+      );
+    }
+
+    if (alerts.length === 0) {
+      return (
+        <View style={styles.emptyState}>
+          <View style={[styles.iconContainer, SHADOWS.glow(COLORS.success, 0.4)]}>
+            <Ionicons name="notifications-off-outline" size={48} color={COLORS.success} />
+          </View>
+          <Text style={styles.emptyText}>All caught up! 🎉</Text>
+          <Text style={styles.emptySubtext}>We'll notify you when prices drop.</Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.grid}>
+        {alerts.map((alert, i) => {
+          const isRead = alert.notification_sent;
+          const dropAmount = alert.price_drop_amount;
+          const dropPercent = alert.price_drop_percent?.toFixed(1);
+
+          return (
+            <TouchableOpacity key={alert.id} onPress={() => !isRead && markRead(alert.id, i)} activeOpacity={0.8}>
+              <GlowCard 
+                noPadding 
+                style={{ opacity: isRead ? 0.6 : 1 }}
+                glowColor={!isRead ? COLORS.success : 'transparent'}
+                intensity={0.2}
+              >
+                <View style={styles.alertRow}>
+                  {/* Left color stripe */}
+                  <View style={[styles.stripe, { backgroundColor: COLORS.success }]} />
+                  
+                  <View style={styles.alertContent}>
+                    <View style={styles.headerRow}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.alertTitle} numberOfLines={1}>{alert.product_name || 'Product Update'}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Ionicons name="trending-down" size={12} color={COLORS.info} />
+                          <Text style={styles.dropText}>Price dropped {dropPercent}%!</Text>
+                        </View>
+                      </View>
+                      {!isRead && <View style={styles.unreadDot} />}
+                    </View>
+                    
+                    <View style={styles.priceContainer}>
+                      <View style={styles.priceBeforeAfter}>
+                        <Text style={styles.oldPrice}>₹{alert.previous_price}</Text>
+                        <Ionicons name="arrow-forward" size={14} color={COLORS.textMuted} />
+                        <Text style={styles.newPrice}>₹{alert.new_price}</Text>
+                      </View>
+                      <View style={styles.swipeHint}>
+                        <Ionicons name="chevron-back" size={12} color={COLORS.textMuted} />
+                        <Text style={styles.swipeText}>Dismiss</Text>
+                      </View>
+                    </View>
+                    
+                    <View style={styles.footer}>
+                      <Text style={styles.timeText}>{new Date(alert.created_at).toLocaleDateString()}</Text>
+                      <TouchableOpacity style={styles.actionBtn}>
+                        <Text style={styles.actionText}>Grab Deal</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              </GlowCard>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <MeshGradientBG />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.textPrimary} />}
+      >
+        <View style={styles.header}>
+          <Text style={styles.title}>Notifications</Text>
+          {alerts.filter(a => !a.notification_sent).length > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{alerts.filter(a => !a.notification_sent).length} New</Text>
+            </View>
+          )}
+        </View>
+
+        {renderContent()}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  scrollContent: { padding: SPACING.lg, paddingBottom: 100 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.xl, gap: SPACING.sm },
+  title: { ...FONTS.h1, color: COLORS.textPrimary },
+  badge: { backgroundColor: COLORS.gradientHot[0] + '30', paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.full, borderWidth: 1, borderColor: COLORS.gradientHot[0] },
+  badgeText: { ...FONTS.badge, color: COLORS.gradientHot[0] },
+  grid: { gap: SPACING.md },
+  emptyState: { alignItems: 'center', justifyContent: 'center', height: 400 },
+  iconContainer: { width: 96, height: 96, borderRadius: 48, backgroundColor: COLORS.bgCard, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.lg, borderWidth: 1, borderColor: COLORS.glassBorder },
+  emptyText: { ...FONTS.h2, color: COLORS.textPrimary },
+  emptySubtext: { ...FONTS.body, color: COLORS.textSecondary, marginTop: SPACING.sm },
+  alertRow: { flexDirection: 'row' },
+  stripe: { width: 4 },
+  alertContent: { flex: 1, padding: SPACING.lg },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.md },
+  alertTitle: { ...FONTS.body, color: COLORS.textPrimary, fontWeight: 'bold' },
+  dropText: { ...FONTS.caption, color: COLORS.info, fontWeight: '600' },
+  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.info },
+  priceContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: SPACING.md },
+  priceBeforeAfter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  oldPrice: { ...FONTS.bodySmall, color: COLORS.textMuted, textDecorationLine: 'line-through' },
+  newPrice: { ...FONTS.h3, color: COLORS.info },
+  swipeHint: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  swipeText: { fontSize: 10, color: COLORS.textMuted },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  timeText: { ...FONTS.caption, color: COLORS.textMuted },
+  actionBtn: { paddingHorizontal: SPACING.md, paddingVertical: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.info + '20', borderWidth: 1, borderColor: COLORS.info },
+  actionText: { ...FONTS.badge, color: COLORS.info },
+});

@@ -1,0 +1,344 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, Animated, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
+import { MeshGradientBG } from '../components/ui/MeshGradientBG';
+import { GlowCard } from '../components/ui/GlowCard';
+import { PlatformBadge } from '../components/ui/PlatformBadge';
+import { SquishButton } from '../components/ui/SquishButton';
+import { API } from '../constants/api-config';
+import { getUser } from '../utils/auth';
+
+export default function CompareScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const productName = params.product_name || "Search a product first";
+
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any[]>([]);
+  const [aiPrediction, setAiPrediction] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+
+  // Pulse animation for the Best Deal card
+  const pulseAnim = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    fetchComparison();
+
+    // Start pulsing animation
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 0.4, duration: 1500, useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
+
+  const fetchComparison = async () => {
+    try {
+      const user = await getUser();
+      
+      // Call the real analyze endpoint to get comparison data
+      const res = await fetch(API.analyze, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          product_name: productName, 
+          user_email: user?.email || 'guest@smartshop.ai' 
+        }),
+      });
+      const result = await res.json();
+      
+      if (result.best_5_products && result.best_5_products.length > 0) {
+        // Transform results into comparison format
+        const comparison = result.best_5_products.map((item: any) => {
+          const price = typeof item.price === 'number' ? item.price :
+            parseFloat(String(item.price).replace(/[₹,\s]/g, '')) || 0;
+          return {
+            platform: item.platform || 'Web',
+            price: price,
+            original_price: Math.round(price * 1.15), // Estimated MRP
+            rating: parseFloat(String(item.rating || '0').replace('★', '')) || 0,
+            url: item.url || '',
+            name: item.name || item.title || productName,
+          };
+        }).filter((item: any) => item.price > 0)
+          .sort((a: any, b: any) => a.price - b.price);
+        
+        setData(comparison);
+
+        if (result.ai_prediction) {
+          setAiPrediction(result.ai_prediction);
+        }
+      } else {
+        setError('No products found for comparison.');
+      }
+    } catch (e) {
+      setError('Failed to fetch comparison. Is the server running?');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <MeshGradientBG />
+        <View style={styles.header}>
+          <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+          </SquishButton>
+          <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
+          <View style={{ width: 40 }} />
+        </View>
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
+          <Text style={{ color: COLORS.textSecondary, ...FONTS.body, marginTop: SPACING.md }}>
+            🤖 AI comparing prices across platforms...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || data.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <MeshGradientBG />
+        <View style={styles.header}>
+          <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+          </SquishButton>
+          <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
+          <View style={{ width: 40 }} />
+        </View>
+        <View style={styles.centerBox}>
+          <Ionicons name="alert-circle-outline" size={48} color={COLORS.textMuted} />
+          <Text style={{ color: COLORS.textMuted, ...FONTS.body, marginTop: SPACING.md }}>
+            {error || 'No comparison data available'}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const bestDeal = data[0];
+  const maxPrice = Math.max(...data.map(d => d.price));
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <MeshGradientBG />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+        </SquishButton>
+        <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.productTitle}>{productName}</Text>
+
+        {/* AI Prediction Section */}
+        {aiPrediction ? (
+          <GlowCard glowColor={COLORS.gradientAccent[0]} intensity={0.2} style={{ marginBottom: SPACING.lg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm }}>
+              <Ionicons name="bulb" size={20} color={COLORS.warning} />
+              <Text style={{ ...FONTS.body, color: COLORS.textPrimary, fontWeight: '700' }}>🤖 AI Recommendation</Text>
+            </View>
+            <Text style={{ ...FONTS.bodySmall, color: COLORS.textSecondary, lineHeight: 22 }}>{aiPrediction}</Text>
+          </GlowCard>
+        ) : null}
+
+        {/* BIG PULSING BEST DEAL CARD */}
+        <Text style={styles.sectionTitle}>🏆 Best Deal Available</Text>
+        <Animated.View style={{ transform: [{ scale: pulseAnim.interpolate({ inputRange: [0.4, 1], outputRange: [0.98, 1.02] }) }] }}>
+          <GlowCard
+            glowColor={COLORS.genuineBargain}
+            intensity={0.4}
+            style={styles.bestDealCard}
+          >
+            <View style={styles.bestDealRow}>
+              <View>
+                <View style={styles.row}>
+                  <PlatformBadge platform={bestDeal.platform} size="md" />
+                  <Text style={styles.bestPlatformName}>{bestDeal.platform}</Text>
+                </View>
+                <View style={styles.bestPriceBox}>
+                  <Text style={styles.bestPrice}>₹{bestDeal.price.toLocaleString('en-IN')}</Text>
+                </View>
+              </View>
+
+              <SquishButton style={styles.buyNowBtn} onPress={() => {
+                if (bestDeal.url) Linking.openURL(bestDeal.url);
+              }}>
+                <LinearGradient
+                  colors={['#10B981', '#06B6D4']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFillObject}
+                />
+                <Text style={styles.buyNowText}>Buy Now</Text>
+                <Ionicons name="open-outline" size={18} color="#FFF" />
+              </SquishButton>
+            </View>
+            <View style={[styles.badgeLine, { backgroundColor: COLORS.genuineBargain + '30' }]}>
+              <Ionicons name="sparkles" size={14} color={COLORS.genuineBargain} />
+              <Text style={[styles.badgeLineText, { color: COLORS.genuineBargain }]}>
+                Lowest price found across {data.length} platforms!
+              </Text>
+            </View>
+          </GlowCard>
+        </Animated.View>
+
+        {/* HORIZONTAL BAR CHART COMPARISON */}
+        <Text style={[styles.sectionTitle, { marginTop: SPACING.xxl }]}>📊 Price Breakdown</Text>
+        <GlowCard noPadding intensity={0.1}>
+          <View style={styles.chartContainer}>
+            {data.map((item, index) => {
+              const widthPercent = Math.max((item.price / maxPrice) * 100, 20);
+              const isBest = index === 0;
+
+              return (
+                <TouchableOpacity key={index} onPress={() => { if (item.url) Linking.openURL(item.url); }} activeOpacity={0.7}>
+                  <View style={styles.chartRow}>
+                    <View style={styles.chartPlatformInfo}>
+                      <PlatformBadge platform={item.platform} />
+                      <Text style={styles.chartPlatformText} numberOfLines={1}>{item.platform}</Text>
+                    </View>
+
+                    <View style={styles.barTrack}>
+                      <Animated.View style={[styles.barFill, { width: `${widthPercent}%` }]}>
+                        <LinearGradient
+                          colors={isBest ? ['#10B981', '#06B6D4'] : COLORS.gradientPrimary}
+                          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                          style={StyleSheet.absoluteFillObject}
+                        />
+                        <Text style={styles.barPriceText}>₹{item.price.toLocaleString('en-IN')}</Text>
+                      </Animated.View>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </GlowCard>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderBottomWidth: 1,
+    borderColor: COLORS.glassBorder,
+    backgroundColor: COLORS.bgGlass,
+  },
+  backBtn: {
+    width: 40, height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.bgElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
+  },
+  headerTitle: { ...FONTS.h3, color: COLORS.textPrimary, flex: 1, textAlign: 'center' },
+
+  scrollContent: { padding: SPACING.lg, paddingBottom: 100 },
+  productTitle: { ...FONTS.h2, color: COLORS.textPrimary, marginBottom: SPACING.xl },
+  sectionTitle: { ...FONTS.h3, color: COLORS.textPrimary, marginBottom: SPACING.md },
+
+  bestDealCard: {
+    marginBottom: SPACING.lg,
+  },
+  bestDealRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginBottom: SPACING.md,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
+  bestPlatformName: { ...FONTS.h3, color: COLORS.textPrimary },
+  bestPriceBox: { flexDirection: 'row', alignItems: 'flex-end', gap: SPACING.sm },
+  bestPrice: { ...FONTS.h1, color: COLORS.genuineBargain, lineHeight: 38 },
+
+  buyNowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.full,
+    gap: SPACING.xs,
+    overflow: 'hidden',
+  },
+  buyNowText: { ...FONTS.button, color: '#FFF' },
+
+  badgeLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.sm,
+    borderRadius: RADIUS.sm,
+    gap: 6,
+  },
+  badgeLineText: { ...FONTS.caption },
+
+  chartContainer: {
+    padding: SPACING.lg,
+    gap: SPACING.lg,
+  },
+  chartRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  chartPlatformInfo: {
+    width: 100,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  chartPlatformText: {
+    ...FONTS.caption,
+    color: COLORS.textSecondary,
+    flex: 1,
+  },
+  barTrack: {
+    flex: 1,
+    height: 32,
+    backgroundColor: COLORS.bgElevated,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: RADIUS.sm,
+    justifyContent: 'center',
+    paddingLeft: SPACING.sm,
+    overflow: 'hidden',
+  },
+  barPriceText: {
+    ...FONTS.caption,
+    color: '#FFF',
+    fontFamily: 'Inter_700Bold',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+    zIndex: 10,
+  },
+});

@@ -1,0 +1,42 @@
+/**
+ * SmartShop AI — Auth Helper
+ * Shared utilities for reading/writing the logged-in user.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const USER_KEY = 'user';
+
+export interface AppUser {
+  id: string;
+  email: string;
+  name?: string;
+  first_name?: string;
+  last_name?: string;
+}
+
+/** Get logged-in user from storage (returns null if not logged in) */
+export async function getUser(): Promise<AppUser | null> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AppUser;
+  } catch {
+    return null;
+  }
+}
+
+/** Get just the user_id (most screens only need this) */
+export async function getUserId(): Promise<string | null> {
+  const user = await getUser();
+  return user?.id ?? null;
+}
+
+/** Save user after login */
+export async function saveUser(user: AppUser): Promise<void> {
+  await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/** Clear user on logout */
+export async function clearUser(): Promise<void> {
+  await AsyncStorage.removeItem(USER_KEY);
+}
