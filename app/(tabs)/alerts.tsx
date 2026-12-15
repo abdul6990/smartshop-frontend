@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
+import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { alertsAPI } from '../../utils/api';
 import { notify } from '../../utils/notify';
@@ -102,7 +103,7 @@ export default function Alerts() {
                     
                     <View style={styles.footer}>
                       <Text style={styles.timeText}>{new Date(alert.created_at).toLocaleDateString()}</Text>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL(alert.product_url)}>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL(alert.buy_url || alert.product_url)}>
                         <Text style={styles.actionText}>View on {alert.platform_name}</Text>
                       </TouchableOpacity>
                     </View>
@@ -112,6 +113,7 @@ export default function Alerts() {
             </View>
           );
         })}
+        <AffiliateNote items={alerts} />
       </View>
     );
   };

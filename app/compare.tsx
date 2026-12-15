@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
 import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { GlowCard } from '../components/ui/GlowCard';
+import { AffiliateNote } from '../components/ui/AffiliateNote';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
 import { SquishButton } from '../components/ui/SquishButton';
 import { API } from '../constants/api-config';
@@ -56,6 +57,7 @@ export default function CompareScreen() {
             price: price,
             rating: parseFloat(String(item.rating || '0').replace('★', '')) || 0,
             url: item.url || '',
+            buy_url: item.buy_url || item.url || '',
             name: item.name || item.title || productName,
           };
         }).filter((item: any) => item.price > 0)
@@ -169,7 +171,7 @@ export default function CompareScreen() {
               </View>
 
               <SquishButton style={styles.buyNowBtn} onPress={() => {
-                if (bestDeal.url) Linking.openURL(bestDeal.url);
+                if (bestDeal.buy_url) Linking.openURL(bestDeal.buy_url);
               }}>
                 <LinearGradient
                   colors={['#10B981', '#06B6D4']}
@@ -198,7 +200,7 @@ export default function CompareScreen() {
               const isBest = index === 0;
 
               return (
-                <TouchableOpacity key={index} onPress={() => { if (item.url) Linking.openURL(item.url); }} activeOpacity={0.7}>
+                <TouchableOpacity key={index} onPress={() => { if (item.buy_url) Linking.openURL(item.buy_url); }} activeOpacity={0.7}>
                   <View style={styles.chartRow}>
                     <View style={styles.chartPlatformInfo}>
                       <PlatformBadge platform={item.platform} />
@@ -221,6 +223,7 @@ export default function CompareScreen() {
             })}
           </View>
         </GlowCard>
+        <AffiliateNote items={data} />
 
       </ScrollView>
     </SafeAreaView>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
+import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AnimatedPriceChart } from '../../components/ui/AnimatedPriceChart';
@@ -50,6 +51,7 @@ export default function Wishlist() {
           price_when_added: item.price_when_added || 0,
           platform: item.platform || 'Unknown',
           url: item.url || '',
+          buy_url: item.buy_url || item.url || '',
           target_price: item.target_price,
           added_at: item.added_at,
           product_id: item.product_id,
@@ -380,10 +382,11 @@ export default function Wishlist() {
               </View>
 
               {selectedProduct?.url ? (
-                <SquishButton onPress={() => Linking.openURL(selectedProduct.url)} style={{ marginTop: SPACING.lg }}>
+                <SquishButton onPress={() => Linking.openURL(selectedProduct.buy_url)} style={{ marginTop: SPACING.lg }}>
                   <Text style={{ color: COLORS.textPrimary, fontWeight: '600' }}>View on {selectedProduct.platform}</Text>
                 </SquishButton>
               ) : null}
+              {selectedProduct ? <AffiliateNote items={[selectedProduct]} /> : null}
             </ScrollView>
           </Pressable>
         </Pressable>

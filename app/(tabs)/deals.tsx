@@ -7,6 +7,7 @@ import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
+import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { SquishButton } from '../../components/ui/SquishButton';
@@ -97,7 +98,7 @@ export default function Deals() {
                   </Text>
                 </View>
                 
-                <SquishButton style={styles.grabButton} onPress={() => { if (deal.product_url) Linking.openURL(deal.product_url); }}>
+                <SquishButton style={styles.grabButton} onPress={() => { if (deal.product_url) Linking.openURL(deal.buy_url || deal.product_url); }}>
                   <LinearGradient
                     colors={isGenuine ? COLORS.gradientSuccess : COLORS.gradientPrimary}
                     style={StyleSheet.absoluteFillObject}
@@ -117,6 +118,7 @@ export default function Deals() {
             </GlowCard>
           );
         })}
+        <AffiliateNote items={deals} />
       </View>
     );
   };

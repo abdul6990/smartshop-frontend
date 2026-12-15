@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
+import { AffiliateNote } from '../../components/ui/AffiliateNote';
+import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
 import { LinearGradient } from 'expo-linear-gradient';
 import { KineticType } from '../../components/ui/KineticType';
@@ -281,6 +283,13 @@ export default function SearchScreen() {
                       </Text>
                     </View>
 
+                    {item.deal_message ? (
+                      <View style={styles.dealRow}>
+                        {item.deal_signal !== 'INSUFFICIENT_DATA' && <DealSignalBadge label={item.deal_signal} compact />}
+                        <Text style={styles.dealText}>{item.deal_message}</Text>
+                      </View>
+                    ) : null}
+
                     <View style={styles.actionsRow}>
                       <SquishButton 
                         style={styles.trackBtn} 
@@ -301,7 +310,7 @@ export default function SearchScreen() {
                       </SquishButton>
 
                       {item.url ? (
-                        <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.url)}>
+                        <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.buy_url || item.url)}>
                           <LinearGradient
                             colors={COLORS.gradientCool}
                             style={StyleSheet.absoluteFillObject}
@@ -344,7 +353,7 @@ export default function SearchScreen() {
                 <Text style={styles.sectionTitle}>Also check these stores</Text>
                 <Text style={styles.otherStoresNote}>These stores do not share prices with us. Open them to see the price.</Text>
                 {otherStores.map((store) => (
-                  <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.url)}>
+                  <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.buy_url || store.url)}>
                     <PlatformBadge platform={store.platform} />
                     <Text style={styles.otherStoreText} numberOfLines={1}>
                       {store.exact ? `${store.platform}: ${store.title}` : store.title}
@@ -354,6 +363,7 @@ export default function SearchScreen() {
                 ))}
               </View>
             )}
+            {!loading && <AffiliateNote items={[...results, ...otherStores]} />}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -417,9 +427,11 @@ const styles = StyleSheet.create({
   resImg: { width: 64, height: 64, borderRadius: 8, backgroundColor: '#FFF' },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   storeText: { ...FONTS.caption, color: COLORS.textSecondary },
+  dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
+  dealText: { ...FONTS.caption, flex: 1, color: COLORS.textSecondary, fontSize: 12 },
   stockText: { ...FONTS.caption, color: COLORS.success, fontWeight: '600' },
   otherStores: { marginTop: SPACING.xl, gap: SPACING.sm },
-  otherStoresNote: { ...FONTS.caption, color: COLORS.textMuted },
+  otherStoresNote: { ...FONTS.caption, color: COLORS.textSecondary },
   otherStoreRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.md, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
   otherStoreText: { ...FONTS.bodySmall, color: COLORS.textPrimary, flex: 1 },
   productName: { ...FONTS.body, fontFamily: 'SpaceGrotesk_600SemiBold', color: COLORS.textPrimary, marginBottom: 4 },
