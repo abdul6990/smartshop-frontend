@@ -18,6 +18,8 @@ const PLATFORM_COLORS: Record<string, string> = {
   'meesho': '#E74E8A',
   'jiomart': '#1E40AF',
   'myntra': '#F43397',
+  'vijay sales': '#E31E24',
+  'reliance digital': '#E42529',
 };
 
 const normalizePlatform = (platform?: string) => (platform || 'Unknown').toLowerCase();

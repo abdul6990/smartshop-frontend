@@ -85,7 +85,7 @@ export default function Deals() {
                   </View>
                 </View>
                 {deal.image_url && (
-                  <Image source={{ uri: deal.image_url }} style={styles.productImg} />
+                  <Image source={{ uri: deal.image_url }} style={styles.productImg} resizeMode="contain" />
                 )}
               </View>
 

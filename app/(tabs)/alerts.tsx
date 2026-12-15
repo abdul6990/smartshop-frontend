@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
-import { API } from '../../constants/api-config';
-import { getUserId } from '../../utils/auth';
+import { alertsAPI } from '../../utils/api';
+import { notify } from '../../utils/notify';
 
 export default function Alerts() {
   const [alerts, setAlerts] = useState<any[]>([]);
@@ -16,9 +16,7 @@ export default function Alerts() {
 
   const fetchAlerts = async () => {
     try {
-      const userId = await getUserId() || "00000000-0000-0000-0000-000000000000";
-      const res = await fetch(API.alerts(userId));
-      const data = await res.json();
+      const data = await alertsAPI.getAlerts();
       if (data.alerts) setAlerts(data.alerts);
     } catch (error) {
       console.error("Failed to fetch alerts:", error);
@@ -37,13 +35,13 @@ export default function Alerts() {
     fetchAlerts();
   };
 
-  const markRead = async (id: string, index: number) => {
+  const dismiss = async (id: string) => {
     try {
-      await fetch(API.alertRead(id), { method: 'POST' });
-      const newAlerts = [...alerts];
-      newAlerts[index].notification_sent = true; // reusing this as 'read' flag for UI
-      setAlerts(newAlerts);
-    } catch(e) {}
+      await alertsAPI.deleteAlert(id);
+      setAlerts((current) => current.filter((alert) => alert.id !== id));
+    } catch (error: any) {
+      notify('Could not dismiss alert', error?.message || 'Please try again.');
+    }
   };
 
   const renderContent = () => {
@@ -62,26 +60,19 @@ export default function Alerts() {
             <Ionicons name="notifications-off-outline" size={48} color={COLORS.success} />
           </View>
           <Text style={styles.emptyText}>All caught up! 🎉</Text>
-          <Text style={styles.emptySubtext}>We'll notify you when prices drop.</Text>
+          <Text style={styles.emptySubtext}>{"We'll notify you when prices drop."}</Text>
         </View>
       );
     }
 
     return (
       <View style={styles.grid}>
-        {alerts.map((alert, i) => {
-          const isRead = alert.notification_sent;
-          const dropAmount = alert.price_drop_amount;
+        {alerts.map((alert) => {
           const dropPercent = alert.price_drop_percent?.toFixed(1);
 
           return (
-            <TouchableOpacity key={alert.id} onPress={() => !isRead && markRead(alert.id, i)} activeOpacity={0.8}>
-              <GlowCard 
-                noPadding 
-                style={{ opacity: isRead ? 0.6 : 1 }}
-                glowColor={!isRead ? COLORS.success : 'transparent'}
-                intensity={0.2}
-              >
+            <View key={alert.id}>
+              <GlowCard noPadding glowColor={COLORS.success} intensity={0.2}>
                 <View style={styles.alertRow}>
                   {/* Left color stripe */}
                   <View style={[styles.stripe, { backgroundColor: COLORS.success }]} />
@@ -95,31 +86,30 @@ export default function Alerts() {
                           <Text style={styles.dropText}>Price dropped {dropPercent}%!</Text>
                         </View>
                       </View>
-                      {!isRead && <View style={styles.unreadDot} />}
                     </View>
                     
                     <View style={styles.priceContainer}>
                       <View style={styles.priceBeforeAfter}>
-                        <Text style={styles.oldPrice}>₹{alert.previous_price}</Text>
+                        <Text style={styles.oldPrice}>₹{alert.previous_price?.toLocaleString('en-IN')}</Text>
                         <Ionicons name="arrow-forward" size={14} color={COLORS.textMuted} />
-                        <Text style={styles.newPrice}>₹{alert.new_price}</Text>
+                        <Text style={styles.newPrice}>₹{alert.new_price?.toLocaleString('en-IN')}</Text>
                       </View>
-                      <View style={styles.swipeHint}>
-                        <Ionicons name="chevron-back" size={12} color={COLORS.textMuted} />
+                      <TouchableOpacity style={styles.swipeHint} onPress={() => dismiss(alert.id)} accessibilityRole="button">
+                        <Ionicons name="close" size={14} color={COLORS.textMuted} />
                         <Text style={styles.swipeText}>Dismiss</Text>
-                      </View>
+                      </TouchableOpacity>
                     </View>
                     
                     <View style={styles.footer}>
                       <Text style={styles.timeText}>{new Date(alert.created_at).toLocaleDateString()}</Text>
-                      <TouchableOpacity style={styles.actionBtn}>
-                        <Text style={styles.actionText}>Grab Deal</Text>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL(alert.product_url)}>
+                        <Text style={styles.actionText}>View on {alert.platform_name}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
                 </View>
               </GlowCard>
-            </TouchableOpacity>
+            </View>
           );
         })}
       </View>
@@ -135,9 +125,9 @@ export default function Alerts() {
       >
         <View style={styles.header}>
           <Text style={styles.title}>Notifications</Text>
-          {alerts.filter(a => !a.notification_sent).length > 0 && (
+          {alerts.length > 0 && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{alerts.filter(a => !a.notification_sent).length} New</Text>
+              <Text style={styles.badgeText}>{alerts.length}</Text>
             </View>
           )}
         </View>
@@ -166,7 +156,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.md },
   alertTitle: { ...FONTS.body, color: COLORS.textPrimary, fontWeight: 'bold' },
   dropText: { ...FONTS.caption, color: COLORS.info, fontWeight: '600' },
-  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.info },
   priceContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: SPACING.md },
   priceBeforeAfter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   oldPrice: { ...FONTS.bodySmall, color: COLORS.textMuted, textDecorationLine: 'line-through' },

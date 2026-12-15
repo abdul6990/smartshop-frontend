@@ -1,12 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
-import { getUserId } from './auth';
+import { getAccessToken } from './auth';
 import { API_BASE_URL } from '../constants/api-config';
 
 /**
  * Generic API request wrapper with authentication
  */
-async function apiRequest(
+export async function apiRequest(
   endpoint: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: any,
@@ -19,11 +18,11 @@ async function apiRequest(
     };
 
     if (!options?.skipAuth) {
-      const userId = await getUserId();
-      if (!userId) {
+      const accessToken = await getAccessToken();
+      if (!accessToken) {
         throw new Error('No authentication token found. Please log in first.');
       }
-      headers['Authorization'] = `Bearer ${userId}`;
+      headers['Authorization'] = `Bearer ${accessToken}`;
     }
 
     const url = `${API_BASE_URL}${endpoint}`;
@@ -42,14 +41,15 @@ async function apiRequest(
 
     // Handle 401 Unauthorized - redirect to login
     if (response.status === 401) {
-      await AsyncStorage.removeItem('user_id');
+      await AsyncStorage.removeItem('user');
       throw new Error('Session expired. Please log in again.');
     }
 
     if (!response.ok) {
-      const error = await response.text();
-      console.error(`❌ API Error: ${response.status} - ${error}`);
-      throw new Error(`API Error: ${response.status} - ${error}`);
+      const body = await response.json().catch(() => null);
+      const detail = typeof body?.detail === 'string' ? body.detail : `Request failed (${response.status})`;
+      console.error(`❌ API Error: ${response.status} - ${detail}`);
+      throw new Error(detail);
     }
 
     const data = await response.json();
@@ -69,14 +69,14 @@ export const wishlistAPI = {
   /**
    * Add product to user's default wishlist
    */
-  async addProduct(productId: string, targetPrice?: number, productName?: string, platform?: string, initialPrice?: number) {
+  async addProduct(product: { name: string; url: string; targetPrice?: number; emailAlerts?: boolean }) {
     try {
       const response = await apiRequest('/api/wishlist/add', 'POST', {
-        product_id: productId,
-        target_price: targetPrice || null,
-        product_name: productName,
-        platform: platform,
-        initial_price: initialPrice || null
+        product_id: product.url,
+        product_name: product.name,
+        product_url: product.url,
+        target_price: product.targetPrice || null,
+        email_alerts: product.emailAlerts,
       });
       return {
         success: response.success !== false,
@@ -149,28 +149,19 @@ export const wishlistAPI = {
  * Price Alerts API methods
  */
 export const alertsAPI = {
-  /**
-   * Create a price alert for a product
-   */
-  async createAlert(productId: string, alertPrice: number) {
-    return apiRequest('/api/price-alerts', 'POST', {
-      product_id: productId,
-      alert_price: alertPrice,
-    });
-  },
-
-  /**
-   * Get user's price alerts
-   */
+  /** Get the signed-in user's alert feed. */
   async getAlerts() {
-    return apiRequest('/api/price-alerts', 'GET');
+    return apiRequest('/api/alerts/user', 'GET');
   },
 
-  /**
-   * Delete a price alert
-   */
+  /** Mark an alert as read for the signed-in user. */
+  async markRead(alertId: string) {
+    return apiRequest(`/api/alerts/${alertId}/read`, 'POST');
+  },
+
+  /** Delete an alert owned by the signed-in user. */
   async deleteAlert(alertId: string) {
-    return apiRequest(`/api/price-alerts/${alertId}`, 'DELETE');
+    return apiRequest(`/api/alerts/${alertId}`, 'DELETE');
   },
 };
 
@@ -181,10 +172,9 @@ export const productsAPI = {
   /**
    * Search for products
    */
-  async search(productName: string, userEmail: string) {
+  async search(productName: string) {
     return apiRequest('/api/search', 'POST', {
       product_name: productName,
-      user_email: userEmail,
     });
   },
 
@@ -192,7 +182,7 @@ export const productsAPI = {
    * Get product price history
    */
   async getPriceHistory(productId: string) {
-    return apiRequest(`/api/price-history/${productId}`, 'GET');
+    return apiRequest(`/price-history/${productId}?days=90`, 'GET');
   },
 
   /**
@@ -206,7 +196,7 @@ export const productsAPI = {
    * Get price predictions for a product
    */
   async getPrediction(productId: string) {
-    return apiRequest(`/api/predictions/${productId}`, 'GET');
+    return apiRequest(`/price-prediction/${productId}`, 'GET');
   },
 };
 

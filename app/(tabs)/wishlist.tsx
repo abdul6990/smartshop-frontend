@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Image, TouchableOpacity, Alert, Pressable, Platform, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Image, Alert, Pressable, Platform, Modal, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +10,8 @@ import { AnimatedPriceChart } from '../../components/ui/AnimatedPriceChart';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
 import { SquishButton } from '../../components/ui/SquishButton';
-import { wishlistAPI } from '../../utils/api';
+import { productsAPI, wishlistAPI } from '../../utils/api';
+import { notify } from '../../utils/notify';
 
 export default function Wishlist() {
   const [items, setItems] = useState<any[]>([]);
@@ -18,11 +19,25 @@ export default function Wishlist() {
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [history, setHistory] = useState<{ date: string; price: number }[]>([]);
+
+  const selectedProductId = selectedProduct?.product_id;
+  useEffect(() => {
+    setHistory([]);
+    if (!selectedProductId) return;
+    let current = true;
+    productsAPI.getPriceHistory(selectedProductId)
+      .then((data) => { if (current) setHistory(data?.data_points || []); })
+      .catch((error) => console.warn('Could not load price history:', error));
+    return () => { current = false; };
+  }, [selectedProductId]);
 
   const fetchWishlist = async () => {
     try {
       console.log("📋 Fetching wishlist...");
       const response = await wishlistAPI.getWishlist();
+      setLoadError(response.success ? null : response.message || 'Could not load your wishlist.');
       
       if (response.items && Array.isArray(response.items)) {
         console.log(`✅ Found ${response.items.length} wishlist items`);
@@ -96,28 +111,14 @@ export default function Wishlist() {
         setItems(prevItems => prevItems.filter(item => item.id !== itemId));
         console.log('✅ Item removed from UI');
         
-        if (Platform.OS === 'web') {
-          window.alert('✅ Item removed from wishlist');
-        } else {
-          Alert.alert('✅ Removed', 'Item removed from wishlist');
-        }
+        notify('Removed', 'Item removed from wishlist');
       } else {
         console.error('❌ Backend error:', response);
-        const errorMsg = response.message || 'Failed to remove item';
-        if (Platform.OS === 'web') {
-          window.alert(`❌ Error: ${errorMsg}`);
-        } else {
-          Alert.alert('❌ Error', errorMsg);
-        }
+        notify('Error', response.message || 'Failed to remove item');
       }
     } catch (error: any) {
       console.error('❌ Error removing item:', error);
-      const errorMsg = error?.message || 'Failed to remove item from wishlist';
-      if (Platform.OS === 'web') {
-        window.alert(`❌ Error: ${errorMsg}`);
-      } else {
-        Alert.alert('❌ Error', errorMsg);
-      }
+      notify('Error', error?.message || 'Failed to remove item from wishlist');
     } finally {
       setDeleting(null);
     }
@@ -145,6 +146,15 @@ export default function Wishlist() {
         <View style={styles.grid}>
           <SkeletonCard />
           <SkeletonCard />
+        </View>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="alert-circle-outline" size={64} color={COLORS.textMuted} />
+          <Text style={styles.emptySubtext}>{loadError}</Text>
         </View>
       );
     }
@@ -180,7 +190,7 @@ export default function Wishlist() {
             <GlowCard intensity={0.1} style={{ marginBottom: SPACING.lg, opacity: deleting === item.id ? 0.5 : 1 }}>
               <View style={styles.cardHeader}>
                 {item.image_url ? (
-                  <Image source={{ uri: item.image_url }} style={styles.productImg} />
+                  <Image source={{ uri: item.image_url }} style={styles.productImg} resizeMode="contain" />
                 ) : (
                   <View style={styles.placeholderImg}>
                     <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
@@ -225,9 +235,9 @@ export default function Wishlist() {
 
               <View style={styles.priceRow}>
                 <View>
-                  <Text style={styles.currentPrice}>₹{typeof item.price === 'number' && item.price > 0 ? item.price.toLocaleString('en-IN') : 'Check site'}</Text>
+                  <Text style={styles.currentPrice}>{item.price > 0 ? `₹${item.price.toLocaleString('en-IN')}` : 'No price yet'}</Text>
                   {item.price > 0 && item.price_when_added > 0 && item.price < item.price_when_added && (
-                    <Text style={styles.savingsText}>You saved ₹{typeof item.savings === 'number' ? item.savings.toLocaleString('en-IN') : ((item.price_when_added - item.price) || 0).toLocaleString('en-IN')}!</Text>
+                    <Text style={styles.savingsText}>₹{(item.price_when_added - item.price).toLocaleString('en-IN')} cheaper than when added</Text>
                   )}
                 </View>
                 
@@ -236,8 +246,7 @@ export default function Wishlist() {
                     <AnimatedPriceChart 
                       data={[
                         {date: '1', price: item.price_when_added},
-                        {date: '2', price: (item.price_when_added * 0.95)},
-                        {date: '3', price: item.price}
+                        {date: '2', price: item.price}
                       ]} 
                       width={80} 
                       height={40} 
@@ -311,7 +320,8 @@ export default function Wishlist() {
               {selectedProduct?.image_url && (
                 <Image 
                   source={{ uri: selectedProduct.image_url }} 
-                  style={styles.modalImage} 
+                  style={styles.modalImage}
+                  resizeMode="contain"
                 />
               )}
 
@@ -323,18 +333,18 @@ export default function Wishlist() {
               <View style={styles.detailSection}>
                 <Text style={styles.detailLabel}>Current Price</Text>
                 <Text style={styles.detailValue}>
-                  ₹{selectedProduct?.price > 0 ? selectedProduct.price.toLocaleString('en-IN') : 'Not available'}
+                  {selectedProduct?.price > 0 ? `₹${selectedProduct.price.toLocaleString('en-IN')}` : 'Not available'}
                 </Text>
               </View>
 
               <View style={styles.detailSection}>
                 <Text style={styles.detailLabel}>Price When Added</Text>
                 <Text style={styles.detailValue}>
-                  ₹{selectedProduct?.price_when_added > 0 ? selectedProduct.price_when_added.toLocaleString('en-IN') : 'Not tracked'}
+                  {selectedProduct?.price_when_added > 0 ? `₹${selectedProduct.price_when_added.toLocaleString('en-IN')}` : 'Not tracked'}
                 </Text>
               </View>
 
-              {selectedProduct?.price > 0 && selectedProduct?.price_when_added > 0 && (
+              {selectedProduct?.price > 0 && selectedProduct?.price_when_added > 0 && selectedProduct.price !== selectedProduct.price_when_added && (
                 <View style={styles.detailSection}>
                   <Text style={styles.detailLabel}>Price Change</Text>
                   <Text style={[
@@ -345,6 +355,15 @@ export default function Wishlist() {
                   </Text>
                 </View>
               )}
+
+              <View style={styles.detailSection}>
+                <Text style={styles.detailLabel}>Price History</Text>
+                {history.length > 1 ? (
+                  <AnimatedPriceChart data={history} width={240} height={80} />
+                ) : (
+                  <Text style={styles.detailValue}>Not enough price checks yet</Text>
+                )}
+              </View>
 
               <View style={styles.detailSection}>
                 <Text style={styles.detailLabel}>Added to Wishlist</Text>
@@ -360,17 +379,11 @@ export default function Wishlist() {
                 </Text>
               </View>
 
-              {selectedProduct?.url && (
-                <SquishButton 
-                  onPress={() => {
-                    // Open URL in browser
-                    Platform.OS === 'web' ? window.open(selectedProduct.url, '_blank') : null;
-                  }}
-                  style={{ marginTop: SPACING.lg }}
-                >
-                  <Text style={{ color: COLORS.textPrimary, fontWeight: '600' }}>Check Site</Text>
+              {selectedProduct?.url ? (
+                <SquishButton onPress={() => Linking.openURL(selectedProduct.url)} style={{ marginTop: SPACING.lg }}>
+                  <Text style={{ color: COLORS.textPrimary, fontWeight: '600' }}>View on {selectedProduct.platform}</Text>
                 </SquishButton>
-              )}
+              ) : null}
             </ScrollView>
           </Pressable>
         </Pressable>

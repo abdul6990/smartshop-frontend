@@ -12,7 +12,11 @@ import { Platform } from 'react-native';
 // For iOS simulator / web, use 127.0.0.1
 // For physical device, use your computer's LAN IP
 const getBaseUrl = () => {
-  const envBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  // Support the original documented name while standardising on
+  // EXPO_PUBLIC_API_BASE_URL for new deployments.
+  const envBaseUrl = (
+    process.env.EXPO_PUBLIC_API_BASE_URL || process.env.EXPO_PUBLIC_API_URL
+  )?.trim();
   if (envBaseUrl) {
     return envBaseUrl.replace(/\/$/, '');
   }
@@ -38,16 +42,16 @@ export const API = {
   compare: `${API_BASE_URL}/api/compare`,
 
   // Dashboard
-  dashboard: (userId: string) => `${API_BASE_URL}/api/dashboard/${userId}`,
+  dashboard: `${API_BASE_URL}/api/dashboard`,
 
   // Wishlist
-  wishlist: (userId: string) => `${API_BASE_URL}/api/wishlist/${userId}`,
+  wishlist: `${API_BASE_URL}/api/wishlist`,
 
   // Deals
   deals: `${API_BASE_URL}/api/deals`,
 
   // Alerts
-  alerts: (userId: string) => `${API_BASE_URL}/api/alerts/user?user_id=${userId}`,
+  alerts: `${API_BASE_URL}/api/alerts/user`,
   alertRead: (alertId: string) => `${API_BASE_URL}/api/alerts/${alertId}/read`,
 
   // Price Tracker

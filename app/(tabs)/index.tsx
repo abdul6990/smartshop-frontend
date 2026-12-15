@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, Linking, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,13 +7,25 @@ import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
-import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
 import { LinearGradient } from 'expo-linear-gradient';
 import { KineticType } from '../../components/ui/KineticType';
 import { SquishButton } from '../../components/ui/SquishButton';
 import { BlurView } from 'expo-blur';
 import { API } from '../../constants/api-config';
 import { getUser } from '../../utils/auth';
+
+const SORT_OPTIONS = ['Best match', 'Price: Low', 'Rating'] as const;
+type SortOption = (typeof SORT_OPTIONS)[number];
+
+const sortResults = (items: any[], sortBy: SortOption): any[] => {
+  if (sortBy === 'Price: Low') {
+    return [...items].sort((a, b) => (a.price_value ?? Infinity) - (b.price_value ?? Infinity));
+  }
+  if (sortBy === 'Rating') {
+    return [...items].sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+  }
+  return items;
+};
 
 export default function SearchScreen() {
   const router = useRouter();
@@ -23,6 +35,8 @@ export default function SearchScreen() {
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
   const [aiPrediction, setAiPrediction] = useState<string>('');
+  const [otherStores, setOtherStores] = useState<any[]>([]);
+  const [sortBy, setSortBy] = useState<SortOption>('Best match');
 
   useEffect(() => {
     const loadUser = async () => {
@@ -55,15 +69,14 @@ export default function SearchScreen() {
     setLoading(true);
     setError(null);
     setAiPrediction('');
+    setOtherStores([]);
+    setSortBy('Best match');
 
     try {
       const res = await fetch(API.analyze, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          product_name: searchTerm,
-          user_email: user?.email || "guest@smartshop.ai" 
-        }),
+        body: JSON.stringify({ product_name: searchTerm }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -72,6 +85,8 @@ export default function SearchScreen() {
         const detail = data?.detail || data?.error || data?.message || `Search failed (${res.status})`;
         throw new Error(detail);
       }
+
+      setOtherStores(Array.isArray(data?.other_store_links) ? data.other_store_links : []);
 
       const rawProducts = Array.isArray(data?.best_5_products)
         ? data.best_5_products
@@ -130,7 +145,7 @@ export default function SearchScreen() {
                style={styles.heroTitle} 
                interval={3000} 
             />
-            <Text style={styles.heroSub}>Find the best deals across the web, instantly.</Text>
+            <Text style={styles.heroSub}>Real prices, straight from the stores.</Text>
           </View>
 
           {/* Search Input */}
@@ -196,8 +211,8 @@ export default function SearchScreen() {
             {loading ? (
               <View style={styles.centerBox}>
                 <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
-                <Text style={styles.loadingText}>🤖 AI agents scouring the web for deals...</Text>
-                <Text style={styles.loadingSubtext}>Searching Amazon, Flipkart, Myntra & more</Text>
+                <Text style={styles.loadingText}>Checking prices on the stores...</Text>
+                <Text style={styles.loadingSubtext}>Flipkart, Myntra and Vijay Sales</Text>
               </View>
             ) : error ? (
               <View style={styles.centerBox}>
@@ -218,24 +233,35 @@ export default function SearchScreen() {
                 ) : null}
 
                 <View style={styles.filterRow}>
-                  {['All', 'Price: Low', 'Rating', 'Deals'].map((f) => (
-                    <TouchableOpacity key={f} style={[styles.filterChip, f === 'All' && styles.filterChipActive]}>
-                      <Text style={[styles.filterText, f === 'All' && styles.filterTextActive]}>{f}</Text>
+                  {SORT_OPTIONS.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      onPress={() => setSortBy(option)}
+                      style={[styles.filterChip, option === sortBy && styles.filterChipActive]}
+                    >
+                      <Text style={[styles.filterText, option === sortBy && styles.filterTextActive]}>{option}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
                 
-                {results.map((item, idx) => (
-                  <GlowCard key={idx} intensity={0.2} style={styles.resultCard} glowColor={COLORS.info}>
+                {sortResults(results, sortBy).map((item, idx) => (
+                  <GlowCard key={item.url || idx} intensity={0.2} style={styles.resultCard} glowColor={COLORS.info}>
                     <BlurView intensity={10} tint="dark" style={StyleSheet.absoluteFillObject} />
                     <View style={styles.cardTop}>
-                      <View style={styles.resImgPlaceholder}>
-                         <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
-                      </View>
+                      {item.image_url ? (
+                        <Image source={{ uri: item.image_url }} style={styles.resImg} resizeMode="contain" />
+                      ) : (
+                        <View style={styles.resImgPlaceholder}>
+                          <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
+                        </View>
+                      )}
                       <View style={{flex:1}}>
                         <Text style={styles.productName} numberOfLines={2}>{item.name || item.title}</Text>
                         <View style={styles.platformRow}>
-                          <PlatformBadge platform={item.platform} />
+                          <View style={styles.storeRow}>
+                            <PlatformBadge platform={item.platform} />
+                            <Text style={styles.storeText}>{item.platform}</Text>
+                          </View>
                           {item.rating && item.rating !== 'N/A' && (
                             <View style={styles.ratingRow}>
                               <Ionicons name="star" size={12} color={COLORS.warning} />
@@ -250,25 +276,23 @@ export default function SearchScreen() {
                       <View style={styles.cyanPriceBadge}>
                         <Text style={styles.cyanPriceText}>{parsePrice(item.price)}</Text>
                       </View>
-                      {item.deal_signal && (
-                        <DealSignalBadge label={item.deal_signal} compact />
-                      )}
+                      <Text style={[styles.stockText, item.in_stock === false && { color: COLORS.error }]}>
+                        {item.in_stock === false ? 'Out of stock' : 'In stock'}
+                      </Text>
                     </View>
 
                     <View style={styles.actionsRow}>
                       <SquishButton 
                         style={styles.trackBtn} 
                         onPress={() => {
-                          const cleanPrice = typeof item.price === 'number' 
-                            ? String(item.price) 
-                            : String(item.price || '').replace(/[^0-9]/g, '') || '0';
-                          router.push({ 
-                            pathname: "/track" as any, 
-                            params: { 
-                              product_name: item.name || item.title, 
-                              platform: item.platform || 'Amazon', 
-                              price: cleanPrice 
-                            } 
+                          router.push({
+                            pathname: "/track" as any,
+                            params: {
+                              product_name: item.name || item.title,
+                              platform: item.platform,
+                              price: String(item.price_value || ''),
+                              product_url: item.url,
+                            },
                           });
                         }}
                       >
@@ -283,7 +307,7 @@ export default function SearchScreen() {
                             style={StyleSheet.absoluteFillObject}
                             start={{x:0, y:0}} end={{x:1, y:1}}
                           />
-                          <Text style={styles.buyText}>Buy Now</Text>
+                          <Text style={styles.buyText}>View on {item.platform}</Text>
                         </SquishButton>
                       ) : (
                         <SquishButton style={styles.buyBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: item.name || item.title } })}>
@@ -298,6 +322,12 @@ export default function SearchScreen() {
                     </View>
                   </GlowCard>
                 ))}
+                {results.length > 1 && (
+                  <SquishButton style={styles.trackBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: query } })}>
+                    <Ionicons name="bar-chart-outline" size={18} color={COLORS.textPrimary} />
+                    <Text style={styles.trackText}>Compare prices</Text>
+                  </SquishButton>
+                )}
               </View>
             ) : (
               <View style={styles.emptyState}>
@@ -306,6 +336,22 @@ export default function SearchScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>What are you looking for?</Text>
                 <Text style={styles.emptySub}>Try searching for iPhone 15 Pro, Sony WH-1000XM5, or Nike Air Force 1.</Text>
+              </View>
+            )}
+
+            {!loading && otherStores.length > 0 && (
+              <View style={styles.otherStores}>
+                <Text style={styles.sectionTitle}>Also check these stores</Text>
+                <Text style={styles.otherStoresNote}>These stores do not share prices with us. Open them to see the price.</Text>
+                {otherStores.map((store) => (
+                  <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.url)}>
+                    <PlatformBadge platform={store.platform} />
+                    <Text style={styles.otherStoreText} numberOfLines={1}>
+                      {store.exact ? `${store.platform}: ${store.title}` : store.title}
+                    </Text>
+                    <Ionicons name="open-outline" size={16} color={COLORS.info} />
+                  </TouchableOpacity>
+                ))}
               </View>
             )}
           </View>
@@ -368,6 +414,14 @@ const styles = StyleSheet.create({
   resultCard: { marginBottom: SPACING.sm, overflow: 'hidden' },
   cardTop: { flexDirection: 'row', gap: SPACING.md, marginBottom: SPACING.md },
   resImgPlaceholder: { width: 50, height: 50, borderRadius: 8, backgroundColor: COLORS.bgElevated, alignItems: 'center', justifyContent: 'center' },
+  resImg: { width: 64, height: 64, borderRadius: 8, backgroundColor: '#FFF' },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  storeText: { ...FONTS.caption, color: COLORS.textSecondary },
+  stockText: { ...FONTS.caption, color: COLORS.success, fontWeight: '600' },
+  otherStores: { marginTop: SPACING.xl, gap: SPACING.sm },
+  otherStoresNote: { ...FONTS.caption, color: COLORS.textMuted },
+  otherStoreRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.md, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
+  otherStoreText: { ...FONTS.bodySmall, color: COLORS.textPrimary, flex: 1 },
   productName: { ...FONTS.body, fontFamily: 'SpaceGrotesk_600SemiBold', color: COLORS.textPrimary, marginBottom: 4 },
   platformRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -378,8 +432,8 @@ const styles = StyleSheet.create({
   cyanPriceText: { ...FONTS.priceSm, color: COLORS.info },
   
   actionsRow: { flexDirection: 'row', gap: SPACING.md },
-  trackBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
+  trackBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
   trackText: { ...FONTS.button, color: COLORS.textPrimary },
-  buyBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.md, overflow: 'hidden', paddingVertical: 12 },
+  buyBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.md, overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 16 },
   buyText: { ...FONTS.button, color: '#FFF' },
 });

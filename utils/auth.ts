@@ -9,6 +9,8 @@ const USER_KEY = 'user';
 export interface AppUser {
   id: string;
   email: string;
+  accessToken?: string;
+  tokenExpiresAt?: string;
   name?: string;
   first_name?: string;
   last_name?: string;
@@ -25,10 +27,16 @@ export async function getUser(): Promise<AppUser | null> {
   }
 }
 
-/** Get just the user_id (most screens only need this) */
+/** Get the stable user ID for display and route parameters. */
 export async function getUserId(): Promise<string | null> {
   const user = await getUser();
   return user?.id ?? null;
+}
+
+/** Get the signed backend token used for authenticated API requests. */
+export async function getAccessToken(): Promise<string | null> {
+  const user = await getUser();
+  return user?.accessToken ?? null;
 }
 
 /** Save user after login */

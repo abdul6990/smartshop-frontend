@@ -10,7 +10,6 @@ import { GlowCard } from '../components/ui/GlowCard';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
 import { SquishButton } from '../components/ui/SquishButton';
 import { API } from '../constants/api-config';
-import { getUser } from '../utils/auth';
 
 export default function CompareScreen() {
   const router = useRouter();
@@ -39,28 +38,22 @@ export default function CompareScreen() {
 
   const fetchComparison = async () => {
     try {
-      const user = await getUser();
-      
       // Call the real analyze endpoint to get comparison data
       const res = await fetch(API.analyze, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          product_name: productName, 
-          user_email: user?.email || 'guest@smartshop.ai' 
-        }),
+        body: JSON.stringify({ product_name: productName }),
       });
       const result = await res.json();
       
       if (result.best_5_products && result.best_5_products.length > 0) {
         // Transform results into comparison format
-        const comparison = result.best_5_products.map((item: any) => {
+        const comparison = result.best_5_products.filter((item: any) => item.in_stock !== false).map((item: any) => {
           const price = typeof item.price === 'number' ? item.price :
             parseFloat(String(item.price).replace(/[₹,\s]/g, '')) || 0;
           return {
             platform: item.platform || 'Web',
             price: price,
-            original_price: Math.round(price * 1.15), // Estimated MRP
             rating: parseFloat(String(item.rating || '0').replace('★', '')) || 0,
             url: item.url || '',
             name: item.name || item.title || productName,
@@ -74,7 +67,7 @@ export default function CompareScreen() {
           setAiPrediction(result.ai_prediction);
         }
       } else {
-        setError('No products found for comparison.');
+        setError(result.detail || 'No products found for comparison.');
       }
     } catch (e) {
       setError('Failed to fetch comparison. Is the server running?');
@@ -97,7 +90,7 @@ export default function CompareScreen() {
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
           <Text style={{ color: COLORS.textSecondary, ...FONTS.body, marginTop: SPACING.md }}>
-            🤖 AI comparing prices across platforms...
+            Checking prices on the stores...
           </Text>
         </View>
       </SafeAreaView>
@@ -127,6 +120,7 @@ export default function CompareScreen() {
 
   const bestDeal = data[0];
   const maxPrice = Math.max(...data.map(d => d.price));
+  const platformCount = new Set(data.map(d => d.platform)).size;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -189,7 +183,7 @@ export default function CompareScreen() {
             <View style={[styles.badgeLine, { backgroundColor: COLORS.genuineBargain + '30' }]}>
               <Ionicons name="sparkles" size={14} color={COLORS.genuineBargain} />
               <Text style={[styles.badgeLineText, { color: COLORS.genuineBargain }]}>
-                Lowest price found across {data.length} platforms!
+                Lowest price found across {platformCount} {platformCount === 1 ? 'platform' : 'platforms'}!
               </Text>
             </View>
           </GlowCard>

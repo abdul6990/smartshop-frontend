@@ -33,11 +33,11 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
     }).start();
 
     const listener = animRef.addListener(({ value: v }) => {
-      setDisplay(`${prefix}${v.toFixed(decimals)}${suffix}`);
+      setDisplay(`${prefix}${v.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`);
     });
 
     return () => animRef.removeListener(listener);
   }, [value]);
 
-  return <Text style={style}>{display}</Text>;
+  return <Text style={style} numberOfLines={1} adjustsFontSizeToFit>{display}</Text>;
 };

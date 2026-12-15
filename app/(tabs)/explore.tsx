@@ -1,20 +1,17 @@
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Dimensions, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
-import { AnimatedPriceChart } from '../../components/ui/AnimatedPriceChart';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { API } from '../../constants/api-config';
+import { apiRequest } from '../../utils/api';
 import { clearUser, getUser, AppUser } from '../../utils/auth';
-
-const { width } = Dimensions.get('window');
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
@@ -37,9 +34,10 @@ export default function Dashboard() {
   const fetchDashboard = async (currentUser?: AppUser | null) => {
     try {
       const u = currentUser || user || await loadUser();
-      const userId = u?.id || '00000000-0000-0000-0000-000000000000';
-      const res = await fetch(API.dashboard(userId));
-      const dashData = await res.json();
+      if (!u) {
+        return;
+      }
+      const dashData = await apiRequest('/api/dashboard');
       if (dashData.success) {
         setData(dashData);
       }
@@ -63,14 +61,6 @@ export default function Dashboard() {
     setRefreshing(true);
     fetchDashboard();
   };
-
-  const dummyChartData = [
-    { date: '1', price: 100 },
-    { date: '2', price: 150 },
-    { date: '3', price: 200 },
-    { date: '4', price: 300 },
-    { date: '5', price: 458 },
-  ];
 
   if (loading) {
     return (
@@ -109,14 +99,14 @@ export default function Dashboard() {
         <View style={styles.bentoGrid}>
           {/* Top Row: Left Large Box (Saved), Right Stack (Tracked & Drops) */}
           <View style={styles.bentoRow}>
-            {/* Massive "Saved" Box */}
+            {/* Total drop since each product was added */}
             <GlowCard glowColor={COLORS.success} style={styles.bentoBoxLarge} noPadding>
               <View style={styles.statInnerLarge}>
                 <View style={[styles.iconBox, { backgroundColor: COLORS.success + '20' }]}>
                   <Ionicons name="wallet-outline" size={24} color={COLORS.success} />
                 </View>
                 <AnimatedCounter value={stats.total_saved} prefix="₹" decimals={0} style={[styles.statValueLarge, { color: COLORS.success }]} />
-                <Text style={styles.statLabel}>Total Saved</Text>
+                <Text style={styles.statLabel}>Price Drops Found</Text>
               </View>
             </GlowCard>
 
@@ -151,30 +141,14 @@ export default function Dashboard() {
                   <Ionicons name="notifications-outline" size={20} color={COLORS.gradientHot[0]} />
                 </View>
                 <View>
-                  <Text style={styles.statLabel}>Active Alerts</Text>
-                  <Text style={styles.statSub}>Awaiting price targets</Text>
+                  <Text style={styles.statLabel}>Alerts</Text>
+                  <Text style={styles.statSub}>Price drops to look at</Text>
                 </View>
               </View>
               <AnimatedCounter value={stats.alerts} style={styles.statValue} />
             </View>
           </GlowCard>
         </View>
-
-        {/* Main Chart */}
-        <GlowCard glowColor={COLORS.gradientAccent[0]} intensity={0.15} style={styles.chartCard} noPadding>
-          <View style={styles.chartHeader}>
-            <Text style={styles.sectionTitle}>Total Savings History</Text>
-            <Text style={styles.chartSubTitle}>Last 30 days</Text>
-          </View>
-          <View style={{ marginTop: SPACING.md }}>
-            <AnimatedPriceChart
-              data={dummyChartData}
-              width={width - SPACING.lg * 2 - 2}
-              height={180}
-              color={COLORS.success}
-            />
-          </View>
-        </GlowCard>
 
         {/* Recent Activity */}
         <View style={styles.activitySection}>
@@ -202,7 +176,7 @@ export default function Dashboard() {
                         <View style={styles.activityTextContainer}>
                           <Text style={styles.activityTitle}>{act.product}</Text>
                           <Text style={styles.activitySub}>
-                            {isDrop ? `Dropped by ₹${act.drop}` : (act.message || 'Added to wishlist')}
+                            {isDrop ? `Dropped by ₹${act.drop.toLocaleString('en-IN')}` : (act.message || 'Added to wishlist')}
                           </Text>
                         </View>
                         {act.timestamp && (
@@ -283,7 +257,7 @@ const styles = StyleSheet.create({
   },
   statValueLarge: {
     ...FONTS.h1,
-    fontSize: 48,
+    fontSize: 30,
     marginVertical: SPACING.xs,
   },
   horizontalInner: {
@@ -296,22 +270,9 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
 
-  chartCard: {
-    marginBottom: SPACING.xl,
-    overflow: 'hidden',
-  },
-  chartHeader: {
-    padding: SPACING.lg,
-    paddingBottom: 0,
-  },
   sectionTitle: {
     ...FONTS.h3,
     color: COLORS.textPrimary,
-  },
-  chartSubTitle: {
-    ...FONTS.caption,
-    color: COLORS.textSecondary,
-    marginTop: 4,
   },
   emptyText: {
     ...FONTS.body,

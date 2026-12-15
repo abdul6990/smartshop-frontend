@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, TextInput, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Switch, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,104 +9,57 @@ import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { GlowCard } from '../components/ui/GlowCard';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
 import { SquishButton } from '../components/ui/SquishButton';
-import { AnimatedPriceChart } from '../components/ui/AnimatedPriceChart';
-import { wishlistAPI, productsAPI } from '../utils/api';
+import { apiRequest, wishlistAPI } from '../utils/api';
 import { getUserId } from '../utils/auth';
-
-// Generate fallback price history for the graph when real data is unavailable
-const generateFallbackGraphData = (basePrice: number) => {
-  const data = [];
-  let currentPrice = basePrice * 1.2; // Start higher
-  
-  for (let i = 0; i <= 30; i++) {
-    const change = (Math.random() - 0.4) * 0.05 * currentPrice; 
-    currentPrice = currentPrice + change;
-    if (i === 30) currentPrice = basePrice;
-    
-    data.push({
-      date: `Day ${i}`,
-      price: currentPrice
-    });
-  }
-  return data;
-};
+import { notify } from '../utils/notify';
 
 export default function TrackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   
   const productName = String(params.product_name || "Product");
-  const platform = String(params.platform || "Amazon");
+  const platform = String(params.platform || "Unknown");
+  const productUrl = String(params.product_url || '');
   const rawPriceDigits = String(params.price || '').replace(/[^0-9]/g, '');
   const parsedPrice = Number(rawPriceDigits);
-  const currentPrice = (!isNaN(parsedPrice) && parsedPrice > 0) ? parsedPrice : 899;
+  // null when the store price is unknown; never substitute a made-up price
+  const currentPrice = parsedPrice > 0 ? parsedPrice : null;
   
-  const [targetPrice, setTargetPrice] = useState(Math.floor(currentPrice * 0.9).toString());
+  const [targetPrice, setTargetPrice] = useState(currentPrice ? Math.floor(currentPrice * 0.9).toString() : '');
   const [alertsEnabled, setAlertsEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [graphData, setGraphData] = useState(generateFallbackGraphData(currentPrice));
-  
-  // Fetch price history from API
+
   useEffect(() => {
-    const fetchPriceHistory = async () => {
-      try {
-        const productId = String(params.product_id || `product-${productName}`);
-        console.log(`📊 Fetching price history for product ${productId}`);
-        
-        // Note: In a real implementation, you would call the API
-        // const response = await productsAPI.getPriceHistory(productId);
-        // setGraphData(response.history || generateFallbackGraphData(currentPrice));
-        
-        // For now, use fallback data
-        setGraphData(generateFallbackGraphData(currentPrice));
-      } catch (error) {
-        console.warn('⚠️ Could not fetch price history, using fallback:', error);
-        setGraphData(generateFallbackGraphData(currentPrice));
-      }
-    };
-    
-    fetchPriceHistory();
-  }, [productName, currentPrice]);
+    // Show the customer's saved choice. Without it the switch keeps its default.
+    apiRequest('/api/dashboard')
+      .then((data) => setAlertsEnabled(data?.stats?.notification_enabled !== false))
+      .catch((error) => console.warn('Could not load the email setting:', error));
+  }, []);
 
   const handleSetAlert = async () => {
-    console.log('🔔 Set Price Alert button pressed');
     setSaving(true);
     try {
-      const userId = await getUserId();
-      console.log('👤 User ID:', userId);
-      
-      if (!userId) {
-        Alert.alert('Not Logged In', 'Please log in to track products first.');
-        setSaving(false);
+      if (!(await getUserId())) {
+        notify('Not Logged In', 'Please log in to track products.', () => router.replace('/login'));
         return;
       }
 
-      const productId = params.product_id || `product-${productName}`;
-      console.log('📦 Adding to wishlist:', { productId, targetPrice, productName, platform });
-      
-      // Add product to wishlist with target price, product details and initial current price
-      const response = await wishlistAPI.addProduct(
-        String(productId),
-        targetPrice ? Number(targetPrice) : undefined,
-        productName,
-        platform,
-        currentPrice
-      );
-
-      console.log('📊 API Response:', response);
+      const response = await wishlistAPI.addProduct({
+        name: productName,
+        url: productUrl,
+        targetPrice: Number(targetPrice.replace(/[^0-9]/g, '')) || undefined,
+        emailAlerts: alertsEnabled,
+      });
 
       if (response.success) {
-        Alert.alert(
-          '✅ Added to Wishlist!', 
-          `We'll monitor "${productName}" and notify you when the price drops${targetPrice ? ` below ₹${targetPrice}` : ''}.`,
-          [{ text: 'Great!', onPress: () => router.back() }]
+        notify(
+          'Added to Wishlist',
+          `We'll check the price on ${platform} and tell you when it drops${targetPrice ? ` below ₹${targetPrice}` : ''}.`,
+          () => router.replace('/wishlist'),
         );
       } else {
-        Alert.alert('Error', response.message || 'Failed to add to wishlist. Please try again.');
+        notify('Could not add product', response.message || 'Please try again.');
       }
-    } catch (e: any) {
-      console.error('❌ Error setting alert:', e);
-      Alert.alert('Error', e?.message || 'Could not connect to server. Is the backend running?');
     } finally {
       setSaving(false);
     }
@@ -131,26 +84,16 @@ export default function TrackScreen() {
         <View style={styles.heroSection}>
            <Text style={styles.productTitle}>{productName}</Text>
            <View style={styles.priceRow}>
-              <Text style={styles.currentPrice}>₹{currentPrice.toLocaleString('en-IN')}</Text>
+              <Text style={styles.currentPrice}>{currentPrice ? `₹${currentPrice.toLocaleString('en-IN')}` : 'Check site for price'}</Text>
               <PlatformBadge platform={platform} size="md" />
            </View>
         </View>
 
-        {/* PRICE HISTORY GRAPH */}
-        <Text style={styles.sectionTitle}>Price Trend (Last 30 Days)</Text>
+        {/* PRICE HISTORY */}
+        <Text style={styles.sectionTitle}>Price History</Text>
         <GlowCard noPadding style={styles.graphCardOuter} intensity={0.2} glowColor={COLORS.gradientCool[0]}>
            <View style={styles.graphCardInner}>
-              <AnimatedPriceChart 
-                 data={graphData} 
-                 width={300} 
-                 height={180} 
-                 color={COLORS.gradientCool[0]}
-              />
-              <View style={styles.graphOverlay}>
-                 <View style={styles.graphLabelBadge}>
-                   <Text style={styles.graphLabelText}>30-Day Low</Text>
-                 </View>
-              </View>
+              <Text style={styles.settingSub}>Price history starts when you add this product to your wishlist.</Text>
            </View>
         </GlowCard>
 
@@ -184,7 +127,7 @@ export default function TrackScreen() {
               <View style={styles.settingRow}>
                  <View style={styles.settingTextContent}>
                     <Text style={styles.settingLabel}>Email Notifications</Text>
-                    <Text style={styles.settingSub}>Get alerts via email on price drop</Text>
+                    <Text style={styles.settingSub}>For all products you track</Text>
                  </View>
                  
                  <View style={[styles.switchGlowWrapper, alertsEnabled && styles.switchGlowActive]}>
@@ -257,20 +200,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.bgElevated,
   },
-  graphOverlay: {
-    position: 'absolute',
-    top: SPACING.md,
-    right: SPACING.md,
-  },
-  graphLabelBadge: {
-    backgroundColor: COLORS.gradientCool[0] + '30',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.gradientCool[0] + '50',
-  },
-  graphLabelText: { ...FONTS.caption, color: COLORS.gradientCool[0] },
   
   alertSettingsContainer: {
     backgroundColor: COLORS.bgElevated,

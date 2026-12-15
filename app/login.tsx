@@ -97,8 +97,14 @@ export default function LoginScreen() {
       const userData = {
         id: String(data?.user_id || normalizedEmail),
         email: String(data?.email || normalizedEmail),
+        accessToken: String(data?.access_token || ''),
+        tokenExpiresAt: typeof data?.expires_at === 'string' ? data.expires_at : undefined,
         name: normalizedEmail.split('@')[0],
       };
+
+      if (!userData.accessToken) {
+        throw new Error('Login succeeded but no secure session was returned. Please try again.');
+      }
 
       await saveUser(userData);
       router.replace('/(tabs)');
