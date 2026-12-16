@@ -1,6 +1,13 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getAccessToken } from './auth';
+import { router } from 'expo-router';
+import { clearUser, getAccessToken } from './auth';
 import { API_BASE_URL } from '../constants/api-config';
+
+/** Forget the ended login and open the login page, which explains why. */
+async function askToLogIn(): Promise<never> {
+  await clearUser();
+  router.replace('/login?reason=ended' as any);
+  throw new Error('Please log in to continue.');
+}
 
 /**
  * Generic API request wrapper with authentication
@@ -20,7 +27,7 @@ export async function apiRequest(
     if (!options?.skipAuth) {
       const accessToken = await getAccessToken();
       if (!accessToken) {
-        throw new Error('No authentication token found. Please log in first.');
+        return await askToLogIn();
       }
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -39,10 +46,8 @@ export async function apiRequest(
 
     const response = await fetch(url, config);
 
-    // Handle 401 Unauthorized - redirect to login
-    if (response.status === 401) {
-      await AsyncStorage.removeItem('user');
-      throw new Error('Session expired. Please log in again.');
+    if (response.status === 401 && !options?.skipAuth) {
+      return await askToLogIn();
     }
 
     if (!response.ok) {

@@ -28,17 +28,11 @@ export default function Dashboard() {
   };
 
   const loadUser = async () => {
-    const u = await getUser();
-    setUser(u);
-    return u;
+    setUser(await getUser());
   };
 
-  const fetchDashboard = async (currentUser?: AppUser | null) => {
+  const fetchDashboard = async () => {
     try {
-      const u = currentUser || user || await loadUser();
-      if (!u) {
-        throw new Error('Please log in to see your dashboard.');
-      }
       const dashData = await apiRequest('/api/dashboard');
       setData(dashData);
       setLoadError(null);
@@ -52,11 +46,8 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    const init = async () => {
-      const u = await loadUser();
-      fetchDashboard(u);
-    };
-    init();
+    loadUser();
+    fetchDashboard();  // Opens the login page if the customer is not logged in
   }, []);
 
   const onRefresh = () => {

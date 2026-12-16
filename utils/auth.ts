@@ -16,12 +16,17 @@ export interface AppUser {
   last_name?: string;
 }
 
-/** Get logged-in user from storage (returns null if not logged in) */
+/** Get logged-in user from storage (returns null if not logged in, or if the login has ended) */
 export async function getUser(): Promise<AppUser | null> {
   try {
     const raw = await AsyncStorage.getItem(USER_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AppUser;
+    const user = JSON.parse(raw) as AppUser;
+    if (user.tokenExpiresAt && new Date(user.tokenExpiresAt).getTime() <= Date.now()) {
+      await clearUser();
+      return null;
+    }
+    return user;
   } catch {
     return null;
   }
