@@ -11,22 +11,25 @@ import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { SquishButton } from '../../components/ui/SquishButton';
+import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { API } from '../../constants/api-config';
 
 export default function Deals() {
   const [deals, setDeals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchDeals = async () => {
     try {
       const res = await fetch(API.deals);
+      if (!res.ok) throw new Error(`Deals request failed (${res.status})`);
       const data = await res.json();
-      if (data.success) {
-        setDeals(data.deals || []);
-      }
+      setDeals(data.deals || []);
+      setLoadError(null);
     } catch (error) {
       console.error("Failed to fetch deals:", error);
+      setLoadError(describeLoadError(error, 'the deals'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -51,6 +54,8 @@ export default function Deals() {
         </View>
       );
     }
+
+    if (deals.length === 0 && loadError) return null;  // The error is shown above
 
     if (deals.length === 0) {
       return (
@@ -134,6 +139,7 @@ export default function Deals() {
           <Text style={styles.title}>🔥 Hot Deals</Text>
         </View>
 
+        {loadError && !loading ? <LoadError message={loadError} onRetry={onRefresh} /> : null}
         {renderContent()}
       </ScrollView>
     </SafeAreaView>

@@ -7,6 +7,7 @@ import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
+import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { alertsAPI } from '../../utils/api';
 import { notify } from '../../utils/notify';
 
@@ -14,13 +15,16 @@ export default function Alerts() {
   const [alerts, setAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchAlerts = async () => {
     try {
       const data = await alertsAPI.getAlerts();
-      if (data.alerts) setAlerts(data.alerts);
+      setAlerts(data.alerts || []);
+      setLoadError(null);
     } catch (error) {
       console.error("Failed to fetch alerts:", error);
+      setLoadError(describeLoadError(error, 'your alerts'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -53,6 +57,8 @@ export default function Alerts() {
         </View>
       );
     }
+
+    if (alerts.length === 0 && loadError) return null;  // The error is shown above
 
     if (alerts.length === 0) {
       return (
@@ -134,6 +140,7 @@ export default function Alerts() {
           )}
         </View>
 
+        {loadError && !loading ? <LoadError message={loadError} onRetry={onRefresh} /> : null}
         {renderContent()}
       </ScrollView>
     </SafeAreaView>

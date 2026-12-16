@@ -11,12 +11,14 @@ import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { apiRequest } from '../../utils/api';
+import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { clearUser, getUser, AppUser } from '../../utils/auth';
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
   const router = useRouter();
 
@@ -35,14 +37,14 @@ export default function Dashboard() {
     try {
       const u = currentUser || user || await loadUser();
       if (!u) {
-        return;
+        throw new Error('Please log in to see your dashboard.');
       }
       const dashData = await apiRequest('/api/dashboard');
-      if (dashData.success) {
-        setData(dashData);
-      }
+      setData(dashData);
+      setLoadError(null);
     } catch (error) {
       console.error(error);
+      setLoadError(describeLoadError(error, 'your dashboard'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -95,6 +97,11 @@ export default function Dashboard() {
           </TouchableOpacity>
         </View>
 
+        {loadError ? <LoadError message={loadError} onRetry={onRefresh} /> : null}
+
+        {/* Never show zeros for numbers that did not load */}
+        {data ? (
+        <>
         {/* Bento Grid layout */}
         <View style={styles.bentoGrid}>
           {/* Top Row: Left Large Box (Saved), Right Stack (Tracked & Drops) */}
@@ -192,6 +199,8 @@ export default function Dashboard() {
             </View>
           )}
         </View>
+        </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
