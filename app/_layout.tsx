@@ -19,6 +19,7 @@ import {
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
 import * as SplashScreen from 'expo-splash-screen';
+import { API } from '../constants/api-config';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -33,6 +34,11 @@ export default function RootLayout() {
     SpaceGrotesk_600SemiBold,
     SpaceGrotesk_700Bold,
   });
+
+  // The free server sleeps when nobody uses it. Wake it while the customer is still typing.
+  useEffect(() => {
+    fetch(API.health).catch((error) => console.warn('The server did not answer yet:', error));
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded) {

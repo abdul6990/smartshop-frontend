@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, Linking, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
+import { AdviceCard } from '../../components/ui/AdviceCard';
 import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
@@ -14,6 +15,7 @@ import { KineticType } from '../../components/ui/KineticType';
 import { SquishButton } from '../../components/ui/SquishButton';
 import { BlurView } from 'expo-blur';
 import { API } from '../../constants/api-config';
+import { useAdvice } from '../../hooks/useAdvice';
 import { getUser } from '../../utils/auth';
 
 const SORT_OPTIONS = ['Best choice', 'Price: Low', 'Rating'] as const;
@@ -41,7 +43,8 @@ export default function SearchScreen() {
   const [results, setResults] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
-  const [aiPrediction, setAiPrediction] = useState<string>('');
+  const { advice, loadAdvice, clearAdvice } = useAdvice();
+  const latestSearch = useRef(0);
   const [otherStores, setOtherStores] = useState<any[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('Best choice');
 
@@ -73,9 +76,10 @@ export default function SearchScreen() {
       setQuery(forcedQuery);
     }
 
+    const thisSearch = ++latestSearch.current;
     setLoading(true);
     setError(null);
-    setAiPrediction('');
+    clearAdvice();
     setOtherStores([]);
     setSortBy('Best choice');
 
@@ -83,10 +87,11 @@ export default function SearchScreen() {
       const res = await fetch(API.analyze, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_name: searchTerm }),
+        body: JSON.stringify({ product_name: searchTerm, include_advice: false }),
       });
 
       const data = await res.json().catch(() => ({}));
+      if (thisSearch !== latestSearch.current) return; // The customer has searched again
 
       if (!res.ok) {
         const detail = data?.detail || data?.error || data?.message || `Search failed (${res.status})`;
@@ -105,18 +110,17 @@ export default function SearchScreen() {
 
       if (uniqueProducts.length > 0) {
         setResults(uniqueProducts);
-        if (typeof data?.ai_prediction === 'string') {
-          setAiPrediction(data.ai_prediction);
-        }
+        loadAdvice(data); // Not awaited, so the products appear now
       } else {
         setResults([]);
         setError(data?.response || data?.detail || data?.message || 'No products found for that search.');
       }
     } catch (e: any) {
+      if (thisSearch !== latestSearch.current) return;
       setResults([]);
       setError(e?.message || "Failed to search. Is the server running?");
     } finally {
-      setLoading(false);
+      if (thisSearch === latestSearch.current) setLoading(false);
     }
   };
 
@@ -228,16 +232,7 @@ export default function SearchScreen() {
               </View>
             ) : results.length > 0 ? (
               <View style={styles.grid}>
-                {/* AI Prediction Banner */}
-                {aiPrediction ? (
-                  <GlowCard glowColor={COLORS.gradientAccent[0]} intensity={0.25} style={styles.predictionCard}>
-                    <View style={styles.predictionHeader}>
-                      <Ionicons name="bulb" size={20} color={COLORS.warning} />
-                      <Text style={styles.predictionTitle}>🤖 AI Buy/Wait Recommendation</Text>
-                    </View>
-                    <Text style={styles.predictionText}>{aiPrediction}</Text>
-                  </GlowCard>
-                ) : null}
+                <AdviceCard title="AI Buy/Wait Recommendation" advice={advice} />
 
                 <View style={styles.filterRow}>
                   {SORT_OPTIONS.map((option) => (
@@ -426,12 +421,6 @@ const styles = StyleSheet.create({
   trendingPrice: { ...FONTS.caption, color: COLORS.textSecondary },
   cyanBadge: { backgroundColor: COLORS.info + '20', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: COLORS.info },
   cyanBadgeText: { fontSize: 10, color: COLORS.info, fontWeight: 'bold' },
-
-  // AI Prediction
-  predictionCard: { marginBottom: SPACING.lg },
-  predictionHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
-  predictionTitle: { ...FONTS.body, color: COLORS.textPrimary, fontWeight: '700' },
-  predictionText: { ...FONTS.bodySmall, color: COLORS.textSecondary, lineHeight: 22 },
 
   filterRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg },
   filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },

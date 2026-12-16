@@ -7,10 +7,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
 import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { GlowCard } from '../components/ui/GlowCard';
+import { AdviceCard } from '../components/ui/AdviceCard';
 import { AffiliateNote } from '../components/ui/AffiliateNote';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
 import { SquishButton } from '../components/ui/SquishButton';
 import { API } from '../constants/api-config';
+import { useAdvice } from '../hooks/useAdvice';
 
 export default function CompareScreen() {
   const router = useRouter();
@@ -19,7 +21,7 @@ export default function CompareScreen() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any[]>([]);
-  const [aiPrediction, setAiPrediction] = useState<string>('');
+  const { advice, loadAdvice } = useAdvice();
   const [error, setError] = useState<string | null>(null);
 
   // Pulse animation for the Best Deal card
@@ -43,7 +45,7 @@ export default function CompareScreen() {
       const res = await fetch(API.analyze, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_name: productName }),
+        body: JSON.stringify({ product_name: productName, include_advice: false }),
       });
       const result = await res.json();
       
@@ -65,10 +67,7 @@ export default function CompareScreen() {
           .sort((a: any, b: any) => a.price - b.price);
         
         setData(comparison);
-
-        if (result.ai_prediction) {
-          setAiPrediction(result.ai_prediction);
-        }
+        loadAdvice(result); // Not awaited, so the prices appear now
       } else {
         setError(result.detail || 'No products found for comparison.');
       }
@@ -141,16 +140,7 @@ export default function CompareScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={styles.productTitle}>{productName}</Text>
 
-        {/* AI Prediction Section */}
-        {aiPrediction ? (
-          <GlowCard glowColor={COLORS.gradientAccent[0]} intensity={0.2} style={{ marginBottom: SPACING.lg }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm }}>
-              <Ionicons name="bulb" size={20} color={COLORS.warning} />
-              <Text style={{ ...FONTS.body, color: COLORS.textPrimary, fontWeight: '700' }}>🤖 AI Recommendation</Text>
-            </View>
-            <Text style={{ ...FONTS.bodySmall, color: COLORS.textSecondary, lineHeight: 22 }}>{aiPrediction}</Text>
-          </GlowCard>
-        ) : null}
+        <AdviceCard title="AI Recommendation" advice={advice} />
 
         {/* BIG PULSING BEST DEAL CARD */}
         <Text style={styles.sectionTitle}>🏆 Best Deal Available</Text>
