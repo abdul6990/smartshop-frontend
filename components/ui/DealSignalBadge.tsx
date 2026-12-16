@@ -1,11 +1,11 @@
 /**
- * DealSignalBadge — Visual badge for GENUINE_BARGAIN / FAKE_DISCOUNT / NORMAL
+ * DealSignalBadge — Visual badge for GENUINE_BARGAIN / FAKE_DISCOUNT / HIGH_PRICE / NORMAL
  */
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { COLORS, FONTS, RADIUS, SHADOWS } from '../../constants/design-system';
 
-type DealLabel = 'GENUINE_BARGAIN' | 'FAKE_DISCOUNT' | 'NORMAL' | 'INSUFFICIENT_DATA';
+type DealLabel = 'GENUINE_BARGAIN' | 'FAKE_DISCOUNT' | 'HIGH_PRICE' | 'NORMAL' | 'INSUFFICIENT_DATA';
 
 interface DealSignalBadgeProps {
   label: DealLabel;
@@ -23,6 +23,12 @@ const CONFIG: Record<DealLabel, { color: string; icon: string; text: string; bg:
     color: COLORS.fakeDiscount,
     icon: '⚠️',
     text: 'Fake Discount',
+    bg: 'rgba(245, 158, 11, 0.15)',
+  },
+  HIGH_PRICE: {
+    color: COLORS.warning,
+    icon: '📈',
+    text: 'Price Is High',
     bg: 'rgba(245, 158, 11, 0.15)',
   },
   NORMAL: {
