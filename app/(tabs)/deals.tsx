@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, Image, TouchableOpa
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
@@ -152,6 +152,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   scrollContent: {
+    ...PAGE_WIDTH,
     padding: SPACING.lg,
     paddingBottom: 100, // space for tab bar
   },

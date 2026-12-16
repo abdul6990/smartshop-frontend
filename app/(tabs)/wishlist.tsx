@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, Image, Alert, Press
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
 import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
@@ -401,6 +401,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   scrollContent: {
+    ...PAGE_WIDTH,
     padding: SPACING.lg,
     paddingBottom: 100,
   },

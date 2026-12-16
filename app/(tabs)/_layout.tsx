@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, RADIUS, SHADOWS, SPACING } from '../../constants/design-system';
 
 // Custom floating tab bar component
 function TabBar({ state, descriptors, navigation }: any) {
@@ -106,6 +106,7 @@ const styles = StyleSheet.create({
     height: 70,
   },
   tabBar: {
+    ...PAGE_WIDTH,
     flexDirection: 'row',
     height: '100%',
     borderRadius: RADIUS.full,

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Activi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AffiliateNote } from '../../components/ui/AffiliateNote';
@@ -278,7 +278,7 @@ export default function SearchScreen() {
                           {item.rating && item.rating !== 'N/A' && (
                             <View style={styles.ratingRow}>
                               <Ionicons name="star" size={12} color={COLORS.warning} />
-                              <Text style={styles.ratingText}>{item.rating}</Text>
+                              <Text style={styles.ratingText}>{parseFloat(item.rating)}</Text>
                             </View>
                           )}
                         </View>
@@ -398,7 +398,7 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scrollContent: { padding: SPACING.lg, paddingBottom: 120 },
+  scrollContent: { ...PAGE_WIDTH, padding: SPACING.lg, paddingBottom: 120 },
   hero: { marginTop: SPACING.xl, marginBottom: SPACING.xl, alignItems: 'center' },
   heroTitle: { ...FONTS.h1, color: COLORS.textPrimary, textAlign: 'center', marginBottom: SPACING.sm },
   heroSub: { ...FONTS.body, color: COLORS.textSecondary, textAlign: 'center', maxWidth: '80%' },

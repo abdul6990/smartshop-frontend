@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
 import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { SquishButton } from '../components/ui/SquishButton';
 import { API } from '../constants/api-config';
@@ -214,7 +214,7 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  content: { flex: 1, padding: SPACING.xl, justifyContent: 'center' },
+  content: { ...PAGE_WIDTH, maxWidth: 480, flex: 1, padding: SPACING.xl, justifyContent: 'center' },
   header: { alignItems: 'center', marginBottom: 60 },
   logoCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.bgCard, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.lg, borderWidth: 1, borderColor: COLORS.glassBorder, ...SHADOWS.glow(COLORS.info, 0.3) },
   title: { ...FONTS.h1, color: COLORS.textPrimary, marginBottom: SPACING.sm },

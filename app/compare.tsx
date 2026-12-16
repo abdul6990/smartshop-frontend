@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
 import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { GlowCard } from '../components/ui/GlowCard';
 import { AffiliateNote } from '../components/ui/AffiliateNote';
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { ...FONTS.h3, color: COLORS.textPrimary, flex: 1, textAlign: 'center' },
 
-  scrollContent: { padding: SPACING.lg, paddingBottom: 100 },
+  scrollContent: { ...PAGE_WIDTH, padding: SPACING.lg, paddingBottom: 100 },
   productTitle: { ...FONTS.h2, color: COLORS.textPrimary, marginBottom: SPACING.xl },
   sectionTitle: { ...FONTS.h3, color: COLORS.textPrimary, marginBottom: SPACING.md },
 

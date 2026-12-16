@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
@@ -208,7 +208,7 @@ export default function Dashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scrollContent: { padding: SPACING.lg, paddingBottom: 110 },
+  scrollContent: { ...PAGE_WIDTH, padding: SPACING.lg, paddingBottom: 110 },
   header: { marginBottom: SPACING.lg },
   greeting: { ...FONTS.h3, color: COLORS.textSecondary, fontWeight: '400' },
   nameText: { ...FONTS.h1, color: COLORS.textPrimary },

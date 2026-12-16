@@ -78,6 +78,9 @@ export const SPACING = {
   xxl: 48,
 } as const;
 
+/* Keeps content readable on computer screens; phones are narrower than this. */
+export const PAGE_WIDTH = { width: '100%', maxWidth: 880, alignSelf: 'center' } as const;
+
 /* ─────────────────────── RADIUS ─────────────────────── */
 export const RADIUS = {
   sm: 8,
