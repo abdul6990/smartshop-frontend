@@ -16,7 +16,7 @@ import { BlurView } from 'expo-blur';
 import { API } from '../../constants/api-config';
 import { getUser } from '../../utils/auth';
 
-const SORT_OPTIONS = ['Best match', 'Price: Low', 'Rating'] as const;
+const SORT_OPTIONS = ['Best choice', 'Price: Low', 'Rating'] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
 
 const sortResults = (items: any[], sortBy: SortOption): any[] => {
@@ -29,6 +29,11 @@ const sortResults = (items: any[], sortBy: SortOption): any[] => {
   return items;
 };
 
+const describeAge = (checkedAt: string): string => {
+  const hours = Math.max(1, Math.round((Date.now() - new Date(checkedAt).getTime()) / 3600000));
+  return `Price checked ${hours} ${hours === 1 ? 'hour' : 'hours'} ago. Open the store to confirm it.`;
+};
+
 export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -38,7 +43,7 @@ export default function SearchScreen() {
   const [user, setUser] = useState<any>(null);
   const [aiPrediction, setAiPrediction] = useState<string>('');
   const [otherStores, setOtherStores] = useState<any[]>([]);
-  const [sortBy, setSortBy] = useState<SortOption>('Best match');
+  const [sortBy, setSortBy] = useState<SortOption>('Best choice');
 
   useEffect(() => {
     const loadUser = async () => {
@@ -72,7 +77,7 @@ export default function SearchScreen() {
     setError(null);
     setAiPrediction('');
     setOtherStores([]);
-    setSortBy('Best match');
+    setSortBy('Best choice');
 
     try {
       const res = await fetch(API.analyze, {
@@ -249,6 +254,12 @@ export default function SearchScreen() {
                 {sortResults(results, sortBy).map((item, idx) => (
                   <GlowCard key={item.url || idx} intensity={0.2} style={styles.resultCard} glowColor={COLORS.info}>
                     <BlurView intensity={10} tint="dark" style={StyleSheet.absoluteFillObject} />
+                    {item.best_choice ? (
+                      <View style={styles.bestBadge}>
+                        <Ionicons name="trophy" size={14} color={COLORS.warning} />
+                        <Text style={styles.bestText}>Best choice</Text>
+                      </View>
+                    ) : null}
                     <View style={styles.cardTop}>
                       {item.image_url ? (
                         <Image source={{ uri: item.image_url }} style={styles.resImg} resizeMode="contain" />
@@ -282,6 +293,20 @@ export default function SearchScreen() {
                         {item.in_stock === false ? 'Out of stock' : 'In stock'}
                       </Text>
                     </View>
+
+                    {item.saved && item.checked_at ? (
+                      <View style={styles.dealRow}>
+                        <Ionicons name="time-outline" size={14} color={COLORS.warning} />
+                        <Text style={styles.dealText}>{describeAge(item.checked_at)}</Text>
+                      </View>
+                    ) : null}
+
+                    {item.score_reason ? (
+                      <View style={styles.dealRow}>
+                        <Text style={styles.scoreText}>{item.score}/100</Text>
+                        <Text style={styles.dealText}>{item.score_reason}</Text>
+                      </View>
+                    ) : null}
 
                     {item.deal_message ? (
                       <View style={styles.dealRow}>
@@ -427,6 +452,9 @@ const styles = StyleSheet.create({
   resImg: { width: 64, height: 64, borderRadius: 8, backgroundColor: '#FFF' },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   storeText: { ...FONTS.caption, color: COLORS.textSecondary },
+  bestBadge: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, marginBottom: SPACING.sm },
+  bestText: { ...FONTS.badge, color: COLORS.warning, textTransform: 'uppercase' },
+  scoreText: { ...FONTS.badge, color: COLORS.info },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
   dealText: { ...FONTS.caption, flex: 1, color: COLORS.textSecondary, fontSize: 12 },
   stockText: { ...FONTS.caption, color: COLORS.success, fontWeight: '600' },

@@ -59,6 +59,7 @@ export default function CompareScreen() {
             url: item.url || '',
             buy_url: item.buy_url || item.url || '',
             name: item.name || item.title || productName,
+            saved: Boolean(item.saved),
           };
         }).filter((item: any) => item.price > 0)
           .sort((a: any, b: any) => a.price - b.price);
@@ -223,6 +224,9 @@ export default function CompareScreen() {
             })}
           </View>
         </GlowCard>
+        {data.some((item) => item.saved) && (
+          <Text style={styles.savedNote}>Some prices were checked earlier. Open the store to confirm them.</Text>
+        )}
         <AffiliateNote items={data} />
 
       </ScrollView>
@@ -231,6 +235,7 @@ export default function CompareScreen() {
 }
 
 const styles = StyleSheet.create({
+  savedNote: { ...FONTS.caption, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.md },
   container: { flex: 1, backgroundColor: COLORS.bg },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {
