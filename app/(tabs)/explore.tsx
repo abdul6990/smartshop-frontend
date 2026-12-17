@@ -11,6 +11,7 @@ import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { apiRequest } from '../../utils/api';
+import { AccountFooter } from '../../components/AccountFooter';
 import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { clearUser, getUser, AppUser } from '../../utils/auth';
 
@@ -192,6 +193,8 @@ export default function Dashboard() {
         </View>
         </>
         ) : null}
+
+        <AccountFooter />
       </ScrollView>
     </SafeAreaView>
   );

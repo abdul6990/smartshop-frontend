@@ -233,6 +233,11 @@ export const authAPI = {
     );
   },
 
+  /** Permanently delete the signed-in customer's account and personal data. */
+  async deleteAccount() {
+    return apiRequest('/api/account', 'DELETE');
+  },
+
   /**
    * Get current user info (if already authenticated)
    */

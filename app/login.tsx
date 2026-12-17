@@ -14,13 +14,15 @@ import { saveUser } from '../utils/auth';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { reason } = useLocalSearchParams();
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(
-    reason === 'ended' ? 'Please log in to continue.' : null,
+    reason === 'ended' ? 'Please log in to continue.'
+      : reason === 'deleted' ? 'Your account and its data have been deleted.'
+      : null,
   );
   const [loading, setLoading] = useState(false);
 
@@ -208,6 +210,10 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
+
+            <TouchableOpacity style={styles.resendBtn} onPress={() => router.push('/privacy' as any)} accessibilityRole="link">
+              <Text style={styles.privacyText}>How we use your data: Privacy policy</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -237,5 +243,6 @@ const styles = StyleSheet.create({
 
   secondaryActions: { gap: SPACING.sm },
   resendBtn: { alignItems: 'center' },
+  privacyText: { ...FONTS.bodySmall, color: COLORS.textSecondary, textDecorationLine: 'underline' },
   resendText: { ...FONTS.bodySmall, color: COLORS.textMuted },
 });
