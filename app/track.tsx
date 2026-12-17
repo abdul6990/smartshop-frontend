@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/design-system';
+import { LoginGate } from '../components/LoginGate';
 import { MeshGradientBG } from '../components/ui/MeshGradientBG';
 import { GlowCard } from '../components/ui/GlowCard';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
@@ -14,6 +15,14 @@ import { getUserId } from '../utils/auth';
 import { notify } from '../utils/notify';
 
 export default function TrackScreen() {
+  return (
+    <LoginGate icon="notifications" title="Get a price drop alert" reason="Log in to save this product. We check its price and email you when it drops.">
+      <TrackForm />
+    </LoginGate>
+  );
+}
+
+function TrackForm() {
   const router = useRouter();
   const params = useLocalSearchParams();
   
@@ -40,7 +49,7 @@ export default function TrackScreen() {
     setSaving(true);
     try {
       if (!(await getUserId())) {
-        notify('Not Logged In', 'Please log in to track products.', () => router.replace('/login'));
+        notify('Not Logged In', 'Please log in to track products.', () => router.push('/login'));
         return;
       }
 

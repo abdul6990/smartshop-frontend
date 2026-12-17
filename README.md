@@ -37,7 +37,7 @@ npx expo start
 
 ## Visual Validation Flow
 
-1. Open app login screen.
-2. Check backend status badge (online/offline + message).
-3. Request OTP and verify OTP.
-4. Run product search and see ranked results cards.
+1. Open the app. It starts on Search, without a login.
+2. Tap a suggested search and see the price, then the buy or wait advice.
+3. Open Wishlist. It explains why to log in.
+4. Request OTP and verify OTP. The app returns to the Wishlist.

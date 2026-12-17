@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Activi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/design-system';
+import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
 import { AdviceCard } from '../../components/ui/AdviceCard';
@@ -12,11 +12,14 @@ import { DealSignalBadge } from '../../components/ui/DealSignalBadge';
 import { PlatformBadge } from '../../components/ui/PlatformBadge';
 import { LinearGradient } from 'expo-linear-gradient';
 import { KineticType } from '../../components/ui/KineticType';
+import { Skeleton } from '../../components/ui/SkeletonLoader';
 import { SquishButton } from '../../components/ui/SquishButton';
 import { BlurView } from 'expo-blur';
 import { API } from '../../constants/api-config';
 import { useAdvice } from '../../hooks/useAdvice';
+import { productsAPI } from '../../utils/api';
 import { getUser } from '../../utils/auth';
+import { smallPicture } from '../../utils/pictures';
 
 const SORT_OPTIONS = ['Best choice', 'Price: Low', 'Rating'] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
@@ -45,8 +48,24 @@ export default function SearchScreen() {
   const [user, setUser] = useState<any>(null);
   const { advice, loadAdvice, clearAdvice } = useAdvice();
   const latestSearch = useRef(0);
+  const shownSearch = useRef(''); // The search box may already hold other words than the results
   const [otherStores, setOtherStores] = useState<any[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('Best choice');
+  const [suggestions, setSuggestions] = useState<any[] | null>(null); // null until the server answers
+
+  useEffect(() => {
+    const loadSuggestions = async () => {
+      try {
+        const res = await fetch(API.suggestions);
+        if (!res.ok) throw new Error(`Suggestions request failed (${res.status})`);
+        setSuggestions((await res.json()).suggestions || []);
+      } catch (error) {
+        console.warn('Could not load the suggestions:', error);
+        setSuggestions([]); // Suggest nothing rather than a search that finds nothing
+      }
+    };
+    loadSuggestions();
+  }, []);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -84,19 +103,8 @@ export default function SearchScreen() {
     setSortBy('Best choice');
 
     try {
-      const res = await fetch(API.analyze, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_name: searchTerm, include_advice: false }),
-      });
-
-      const data = await res.json().catch(() => ({}));
+      const data = await productsAPI.search(searchTerm);
       if (thisSearch !== latestSearch.current) return; // The customer has searched again
-
-      if (!res.ok) {
-        const detail = data?.detail || data?.error || data?.message || `Search failed (${res.status})`;
-        throw new Error(detail);
-      }
 
       setOtherStores(Array.isArray(data?.other_store_links) ? data.other_store_links : []);
 
@@ -110,10 +118,11 @@ export default function SearchScreen() {
 
       if (uniqueProducts.length > 0) {
         setResults(uniqueProducts);
+        shownSearch.current = searchTerm;
         loadAdvice(data); // Not awaited, so the products appear now
       } else {
         setResults([]);
-        setError(data?.response || data?.detail || data?.message || 'No products found for that search.');
+        setError(`We found no price for “${searchTerm}”. Check the spelling, or try another product.`);
       }
     } catch (e: any) {
       if (thisSearch !== latestSearch.current) return;
@@ -141,6 +150,11 @@ export default function SearchScreen() {
     }
   };
 
+  // Once the customer has searched, the results need the space more than the welcome text.
+  const showWelcome = !loading && !error && results.length === 0;
+  const bestChoice = results[0];
+  const sameModel = results.filter((item) => item.same_model !== false);
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <MeshGradientBG />
@@ -150,14 +164,16 @@ export default function SearchScreen() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           
-          <View style={styles.hero}>
-            <KineticType 
-               words={["Beats", "Laptops", "Fashion", "SmartShop AI"]} 
-               style={styles.heroTitle} 
-               interval={3000} 
-            />
-            <Text style={styles.heroSub}>Real prices, straight from the stores.</Text>
-          </View>
+          {showWelcome && (
+            <View style={styles.hero}>
+              <KineticType 
+                 words={["Beats", "Laptops", "Fashion", "SmartShop AI"]} 
+                 style={styles.heroTitle} 
+                 interval={3000} 
+              />
+              <Text style={styles.heroSub}>See the real store price, and whether to buy now or wait.</Text>
+            </View>
+          )}
 
           {/* Search Input */}
           <GlowCard noPadding style={styles.searchContainer} glowColor={COLORS.info} intensity={0.15}>
@@ -183,39 +199,19 @@ export default function SearchScreen() {
             </View>
           </GlowCard>
 
-          {/* Suggested searches */}
-          {!loading && results.length === 0 && (
-            <View style={styles.trendingSection}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Try These Searches</Text>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendingScroll}>
-                {[
-                  { name: 'iPhone 15 Pro', discount: 'Popular' },
-                  { name: 'Sony WH-1000XM5', discount: 'Best audio' },
-                  { name: 'MacBook Air M3', discount: 'Student pick' },
-                ].map((item, i) => (
-                  <TouchableOpacity key={i} onPress={() => handleSearch(item.name)}>
-                    <GlowCard intensity={0.1} style={styles.trendingCard} noPadding>
-                      <LinearGradient colors={['rgba(255,255,255,0.05)', 'transparent']} style={StyleSheet.absoluteFillObject} />
-                      <View style={styles.trendingImagePlaceholder}>
-                        <Ionicons name="search" size={32} color={COLORS.warning} />
-                      </View>
-                      <View style={styles.trendingInfo}>
-                        <Text style={styles.trendingName}>{item.name}</Text>
-                        <View style={styles.trendingPriceRow}>
-                          <Text style={styles.trendingPrice}>Tap to search</Text>
-                          <View style={styles.cyanBadge}>
-                            <Text style={styles.cyanBadgeText}>{item.discount}</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </GlowCard>
+          {!loading && error ? (
+            <View style={styles.notice} accessibilityRole="alert">
+              <Ionicons name="alert-circle-outline" size={20} color={COLORS.warning} />
+              <View style={styles.noticeBody}>
+                <Text style={styles.noticeText}>{error}</Text>
+                {/log in/i.test(error) && ( // The server asks for it when too many people share one connection
+                  <TouchableOpacity onPress={() => { setError(null); router.push('/login'); }} accessibilityRole="link">
+                    <Text style={styles.noticeLink}>Log in</Text>
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
+                )}
+              </View>
             </View>
-          )}
+          ) : null}
 
           {/* Results Area */}
           <View style={styles.resultsArea}>
@@ -225,15 +221,8 @@ export default function SearchScreen() {
                 <Text style={styles.loadingText}>Checking prices on the stores...</Text>
                 <Text style={styles.loadingSubtext}>Flipkart, Myntra and Vijay Sales</Text>
               </View>
-            ) : error ? (
-              <View style={styles.centerBox}>
-                <Ionicons name="alert-circle-outline" size={48} color={COLORS.textMuted} />
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
             ) : results.length > 0 ? (
               <View style={styles.grid}>
-                <AdviceCard title="AI Buy/Wait Recommendation" advice={advice} />
-
                 <View style={styles.filterRow}>
                   {SORT_OPTIONS.map((option) => (
                     <TouchableOpacity
@@ -247,126 +236,129 @@ export default function SearchScreen() {
                 </View>
                 
                 {sortResults(results, sortBy).map((item, idx) => (
-                  <GlowCard key={item.url || idx} intensity={0.2} style={styles.resultCard} glowColor={COLORS.info}>
-                    <BlurView intensity={10} tint="dark" style={StyleSheet.absoluteFillObject} />
-                    {item.best_choice ? (
-                      <View style={styles.bestBadge}>
-                        <Ionicons name="trophy" size={14} color={COLORS.warning} />
-                        <Text style={styles.bestText}>Best choice</Text>
-                      </View>
-                    ) : null}
-                    <View style={styles.cardTop}>
-                      {item.image_url ? (
-                        <Image source={{ uri: item.image_url }} style={styles.resImg} resizeMode="contain" />
-                      ) : (
-                        <View style={styles.resImgPlaceholder}>
-                          <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
+                  <React.Fragment key={item.url || idx}>
+                    <GlowCard intensity={0.2} style={styles.resultCard} glowColor={COLORS.info}>
+                      <BlurView intensity={10} tint="dark" style={StyleSheet.absoluteFillObject} />
+                      {item.best_choice ? (
+                        <View style={styles.bestBadge}>
+                          <Ionicons name="trophy" size={14} color={COLORS.warning} />
+                          <Text style={styles.bestText}>Best choice</Text>
                         </View>
-                      )}
-                      <View style={{flex:1}}>
-                        <Text style={styles.productName} numberOfLines={2}>{item.name || item.title}</Text>
-                        <View style={styles.platformRow}>
-                          <View style={styles.storeRow}>
-                            <PlatformBadge platform={item.platform} />
-                            <Text style={styles.storeText}>{item.platform}</Text>
+                      ) : null}
+                      <View style={styles.cardTop}>
+                        {item.image_url ? (
+                          <Image source={{ uri: smallPicture(item.image_url) }} style={styles.resImg} resizeMode="contain" />
+                        ) : (
+                          <View style={styles.resImgPlaceholder}>
+                            <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
                           </View>
-                          {item.rating && item.rating !== 'N/A' && (
-                            <View style={styles.ratingRow}>
-                              <Ionicons name="star" size={12} color={COLORS.warning} />
-                              <Text style={styles.ratingText}>{parseFloat(item.rating)}</Text>
+                        )}
+                        <View style={{flex:1}}>
+                          <Text style={styles.productName} numberOfLines={2}>{item.name || item.title}</Text>
+                          <View style={styles.platformRow}>
+                            <View style={styles.storeRow}>
+                              <PlatformBadge platform={item.platform} />
+                              <Text style={styles.storeText}>{item.platform}</Text>
                             </View>
-                          )}
+                            {item.rating && item.rating !== 'N/A' && (
+                              <View style={styles.ratingRow}>
+                                <Ionicons name="star" size={12} color={COLORS.warning} />
+                                <Text style={styles.ratingText}>{parseFloat(item.rating)}</Text>
+                              </View>
+                            )}
+                          </View>
                         </View>
                       </View>
-                    </View>
 
-                    <View style={styles.priceRow}>
-                      <View style={styles.cyanPriceBadge}>
-                        <Text style={styles.cyanPriceText}>{parsePrice(item.price)}</Text>
+                      <View style={styles.priceRow}>
+                        <View style={styles.cyanPriceBadge}>
+                          <Text style={styles.cyanPriceText}>{parsePrice(item.price)}</Text>
+                        </View>
+                        <Text style={[styles.stockText, item.in_stock === false && { color: COLORS.error }]}>
+                          {item.in_stock === false ? 'Out of stock' : 'In stock'}
+                        </Text>
                       </View>
-                      <Text style={[styles.stockText, item.in_stock === false && { color: COLORS.error }]}>
-                        {item.in_stock === false ? 'Out of stock' : 'In stock'}
-                      </Text>
-                    </View>
 
-                    {item.saved && item.checked_at ? (
-                      <View style={styles.dealRow}>
-                        <Ionicons name="time-outline" size={14} color={COLORS.warning} />
-                        <Text style={styles.dealText}>{describeAge(item.checked_at)}</Text>
-                      </View>
-                    ) : null}
+                      {item.drop_message ? (
+                        <View style={styles.dealRow}>
+                          <Ionicons name="trending-down" size={16} color={COLORS.success} />
+                          <Text style={[styles.dealText, styles.dropText]}>{item.drop_message}</Text>
+                        </View>
+                      ) : null}
 
-                    {item.score_reason ? (
-                      <View style={styles.dealRow}>
-                        <Text style={styles.scoreText}>{item.score}/100</Text>
-                        <Text style={styles.dealText}>{item.score_reason}</Text>
-                      </View>
-                    ) : null}
+                      {item.saved && item.checked_at ? (
+                        <View style={styles.dealRow}>
+                          <Ionicons name="time-outline" size={14} color={COLORS.warning} />
+                          <Text style={styles.dealText}>{describeAge(item.checked_at)}</Text>
+                        </View>
+                      ) : null}
 
-                    {item.deal_message ? (
-                      <View style={styles.dealRow}>
-                        {item.deal_signal !== 'INSUFFICIENT_DATA' && <DealSignalBadge label={item.deal_signal} compact />}
-                        <Text style={styles.dealText}>{item.deal_message}</Text>
-                      </View>
-                    ) : null}
+                      {item.score_reason ? (
+                        <View style={styles.dealRow}>
+                          <Text style={styles.scoreText}>{item.score}/100</Text>
+                          <Text style={styles.dealText}>{item.score_reason}</Text>
+                        </View>
+                      ) : null}
 
-                    <View style={styles.actionsRow}>
-                      <SquishButton 
-                        style={styles.trackBtn} 
-                        onPress={() => {
-                          router.push({
-                            pathname: "/track" as any,
-                            params: {
-                              product_name: item.name || item.title,
-                              platform: item.platform,
-                              price: String(item.price_value || ''),
-                              product_url: item.url,
-                            },
-                          });
-                        }}
-                      >
-                        <Ionicons name="heart-outline" size={18} color={COLORS.textPrimary} />
-                        <Text style={styles.trackText}>Wishlist</Text>
-                      </SquishButton>
+                      {item.deal_message ? (
+                        <View style={styles.dealRow}>
+                          {item.deal_signal !== 'INSUFFICIENT_DATA' && <DealSignalBadge label={item.deal_signal} compact />}
+                          <Text style={styles.dealText}>{item.deal_message}</Text>
+                        </View>
+                      ) : null}
 
-                      {item.url ? (
-                        <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.buy_url || item.url)}>
-                          <LinearGradient
-                            colors={COLORS.gradientCool}
-                            style={StyleSheet.absoluteFillObject}
-                            start={{x:0, y:0}} end={{x:1, y:1}}
-                          />
-                          <Text style={styles.buyText}>View on {item.platform}</Text>
+                      <View style={styles.actionsRow}>
+                        <SquishButton 
+                          style={styles.trackBtn} 
+                          onPress={() => {
+                            router.push({
+                              pathname: "/track" as any,
+                              params: {
+                                product_name: item.name || item.title,
+                                platform: item.platform,
+                                price: String(item.price_value || ''),
+                                product_url: item.url,
+                              },
+                            });
+                          }}
+                        >
+                          <Ionicons name="heart-outline" size={18} color={COLORS.textPrimary} />
+                          <Text style={styles.trackText}>Wishlist</Text>
                         </SquishButton>
-                      ) : (
-                        <SquishButton style={styles.buyBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: item.name || item.title } })}>
-                          <LinearGradient
-                            colors={COLORS.gradientPrimary}
-                            style={StyleSheet.absoluteFillObject}
-                            start={{x:0, y:0}} end={{x:1, y:1}}
-                          />
-                          <Text style={styles.buyText}>Compare</Text>
-                        </SquishButton>
-                      )}
-                    </View>
-                  </GlowCard>
+
+                        {item.url ? (
+                          <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.buy_url || item.url)}>
+                            <LinearGradient
+                              colors={COLORS.gradientCool}
+                              style={StyleSheet.absoluteFillObject}
+                              start={{x:0, y:0}} end={{x:1, y:1}}
+                            />
+                            <Text style={styles.buyText}>View on {item.platform}</Text>
+                          </SquishButton>
+                        ) : (
+                          <SquishButton style={styles.buyBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: item.name || item.title } })}>
+                            <LinearGradient
+                              colors={COLORS.gradientPrimary}
+                              style={StyleSheet.absoluteFillObject}
+                              start={{x:0, y:0}} end={{x:1, y:1}}
+                            />
+                            <Text style={styles.buyText}>Compare</Text>
+                          </SquishButton>
+                        )}
+                      </View>
+                    </GlowCard>
+                    {/* The advice is about the best choice, so it stays with that card */}
+                    {item === bestChoice && <AdviceCard title="AI Buy/Wait Recommendation" advice={advice} />}
+                  </React.Fragment>
                 ))}
-                {results.length > 1 && (
-                  <SquishButton style={styles.trackBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: query } })}>
+                {sameModel.length > 1 && (
+                  <SquishButton style={styles.trackBtn} onPress={() => router.push({ pathname: "/compare" as any, params: { product_name: shownSearch.current } })}>
                     <Ionicons name="bar-chart-outline" size={18} color={COLORS.textPrimary} />
-                    <Text style={styles.trackText}>Compare prices</Text>
+                    <Text style={styles.trackText}>Compare {sameModel.length} prices</Text>
                   </SquishButton>
                 )}
               </View>
-            ) : (
-              <View style={styles.emptyState}>
-                <View style={[styles.iconBox, SHADOWS.glow(COLORS.gradientPrimary[0], 0.2)]}>
-                  <Ionicons name="sparkles" size={40} color={COLORS.gradientPrimary[0]} />
-                </View>
-                <Text style={styles.emptyTitle}>What are you looking for?</Text>
-                <Text style={styles.emptySub}>Try searching for iPhone 15 Pro, Sony WH-1000XM5, or Nike Air Force 1.</Text>
-              </View>
-            )}
+            ) : null}
 
             {!loading && otherStores.length > 0 && (
               <View style={styles.otherStores}>
@@ -384,6 +376,45 @@ export default function SearchScreen() {
               </View>
             )}
             {!loading && <AffiliateNote items={[...results, ...otherStores]} />}
+
+            {/* Suggested searches */}
+            {!loading && results.length === 0 && suggestions?.length !== 0 && (
+              <View style={styles.trendingSection}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Try These Searches</Text>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendingScroll}>
+                  {suggestions ? suggestions.map((item) => (
+                    <TouchableOpacity key={item.name} onPress={() => handleSearch(item.name)} accessibilityRole="button">
+                      <GlowCard intensity={0.1} style={styles.trendingCard} noPadding>
+                        <LinearGradient colors={['rgba(255,255,255,0.05)', 'transparent']} style={StyleSheet.absoluteFillObject} />
+                        {item.image_url ? (
+                          <Image source={{ uri: smallPicture(item.image_url) }} style={styles.trendingImg} resizeMode="contain" />
+                        ) : (
+                          <View style={styles.trendingImagePlaceholder}>
+                            <Ionicons name="search" size={32} color={COLORS.warning} />
+                          </View>
+                        )}
+                        <View style={styles.trendingInfo}>
+                          <Text style={styles.trendingName} numberOfLines={2}>{item.name}</Text>
+                          <Text style={styles.trendingPrice}>From {parsePrice(item.price)}</Text>
+                        </View>
+                      </GlowCard>
+                    </TouchableOpacity>
+                  )) : [0, 1, 2, 3, 4].map((place) => <Skeleton key={place} width={140} height={178} borderRadius={RADIUS.lg} />)}
+                </ScrollView>
+              </View>
+            )}
+
+            {showWelcome && (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>What are you looking for?</Text>
+                <Text style={styles.emptySub}>Type a model name, or a kind of product with your budget, like “phone under 20000”.</Text>
+                <TouchableOpacity style={styles.privacyLink} onPress={() => router.push('/privacy' as any)} accessibilityRole="link">
+                  <Text style={styles.privacyText}>Privacy policy</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -406,21 +437,22 @@ const styles = StyleSheet.create({
   centerBox: { alignItems: 'center', justifyContent: 'center', height: 300 },
   loadingText: { ...FONTS.body, color: COLORS.textSecondary, marginTop: SPACING.md },
   loadingSubtext: { ...FONTS.caption, color: COLORS.textMuted, marginTop: SPACING.xs },
-  errorText: { ...FONTS.body, color: COLORS.textMuted, marginTop: SPACING.md, textAlign: 'center' },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.md, backgroundColor: COLORS.bgCard, borderWidth: 1, borderColor: COLORS.warning },
+  noticeBody: { flex: 1, gap: SPACING.sm },
+  noticeText: { ...FONTS.bodySmall, color: COLORS.textPrimary },
+  noticeLink: { ...FONTS.button, color: COLORS.info },
   
   trendingSection: { marginTop: SPACING.xl, marginBottom: SPACING.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
   sectionTitle: { ...FONTS.h3, color: COLORS.textPrimary },
   viewAll: { ...FONTS.caption, color: COLORS.info },
   trendingScroll: { gap: SPACING.md },
-  trendingCard: { width: 160, height: 200, overflow: 'hidden' },
+  trendingCard: { width: 140, overflow: 'hidden' },
+  trendingImg: { height: 100, backgroundColor: '#FFF' },
   trendingImagePlaceholder: { height: 100, backgroundColor: COLORS.bgElevated, alignItems: 'center', justifyContent: 'center' },
-  trendingInfo: { padding: SPACING.sm, flex: 1, justifyContent: 'space-between' },
+  trendingInfo: { height: 76, padding: SPACING.sm, justifyContent: 'space-between' },
   trendingName: { ...FONTS.bodySmall, color: COLORS.textPrimary, fontWeight: '600' },
-  trendingPriceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  trendingPrice: { ...FONTS.caption, color: COLORS.textSecondary },
-  cyanBadge: { backgroundColor: COLORS.info + '20', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: COLORS.info },
-  cyanBadgeText: { fontSize: 10, color: COLORS.info, fontWeight: 'bold' },
+  trendingPrice: { ...FONTS.caption, color: COLORS.info },
 
   filterRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg },
   filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
@@ -429,9 +461,10 @@ const styles = StyleSheet.create({
   filterTextActive: { color: '#FFF', fontWeight: 'bold' },
 
   emptyState: { alignItems: 'center', marginTop: 40 },
-  iconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.bgCard, borderWidth: 1, borderColor: COLORS.glassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.lg },
   emptyTitle: { ...FONTS.h3, color: COLORS.textPrimary, marginBottom: SPACING.sm },
   emptySub: { ...FONTS.bodySmall, color: COLORS.textSecondary, textAlign: 'center', maxWidth: 280, lineHeight: 22 },
+  privacyLink: { marginTop: SPACING.lg },
+  privacyText: { ...FONTS.bodySmall, color: COLORS.textSecondary, textDecorationLine: 'underline' },
   
   grid: { gap: SPACING.md },
   
@@ -446,6 +479,7 @@ const styles = StyleSheet.create({
   scoreText: { ...FONTS.badge, color: COLORS.info },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
   dealText: { ...FONTS.caption, flex: 1, color: COLORS.textSecondary, fontSize: 12 },
+  dropText: { color: COLORS.success, fontWeight: '600' },
   stockText: { ...FONTS.caption, color: COLORS.success, fontWeight: '600' },
   otherStores: { marginTop: SPACING.xl, gap: SPACING.sm },
   otherStoresNote: { ...FONTS.caption, color: COLORS.textSecondary },

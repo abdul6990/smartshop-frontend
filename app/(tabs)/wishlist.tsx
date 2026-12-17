@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { PAGE_WIDTH, COLORS, FONTS, SPACING, RADIUS } from '../../constants/design-system';
+import { LoginGate } from '../../components/LoginGate';
 import { AffiliateNote } from '../../components/ui/AffiliateNote';
 import { MeshGradientBG } from '../../components/ui/MeshGradientBG';
 import { GlowCard } from '../../components/ui/GlowCard';
@@ -15,6 +16,14 @@ import { productsAPI, wishlistAPI } from '../../utils/api';
 import { notify } from '../../utils/notify';
 
 export default function Wishlist() {
+  return (
+    <LoginGate icon="heart" title="Your wishlist" reason="Log in to save products and see how their prices change.">
+      <WishlistItems />
+    </LoginGate>
+  );
+}
+
+function WishlistItems() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

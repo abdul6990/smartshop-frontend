@@ -13,6 +13,7 @@ import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { SquishButton } from '../../components/ui/SquishButton';
 import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { API } from '../../constants/api-config';
+import { smallPicture } from '../../utils/pictures';
 
 export default function Deals() {
   const [deals, setDeals] = useState<any[]>([]);
@@ -61,7 +62,8 @@ export default function Deals() {
       return (
         <View style={styles.emptyState}>
           <Ionicons name="flame-outline" size={64} color={COLORS.textMuted} />
-          <Text style={styles.emptyText}>No deals found</Text>
+          <Text style={styles.emptyText}>No price drops right now</Text>
+          <Text style={styles.emptySub}>Please check again tomorrow, or search for a product.</Text>
         </View>
       );
     }
@@ -89,9 +91,14 @@ export default function Deals() {
                     <PlatformBadge platform={deal.platform} />
                     <Text style={styles.brandText}>{deal.brand}</Text>
                   </View>
+                  {deal.other_options > 0 && (
+                    <Text style={styles.optionsText}>
+                      {deal.other_options} more {deal.other_options === 1 ? 'colour or size' : 'colours or sizes'} also dropped
+                    </Text>
+                  )}
                 </View>
                 {deal.image_url && (
-                  <Image source={{ uri: deal.image_url }} style={styles.productImg} resizeMode="contain" />
+                  <Image source={{ uri: smallPicture(deal.image_url) }} style={styles.productImg} resizeMode="contain" />
                 )}
               </View>
 
@@ -110,7 +117,7 @@ export default function Deals() {
                     start={{x: 0, y: 0}}
                     end={{x: 1, y: 1}}
                   />
-                  <Text style={styles.grabText}>Grab Deal</Text>
+                  <Text style={styles.grabText}>View on {deal.platform}</Text>
                   <Ionicons name="arrow-forward" size={16} color="#FFF" />
                 </SquishButton>
               </View>
@@ -176,6 +183,11 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     marginTop: SPACING.lg,
   },
+  emptySub: {
+    ...FONTS.bodySmall,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.sm,
+  },
   cardTopArea: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -214,6 +226,11 @@ const styles = StyleSheet.create({
     ...FONTS.caption,
     color: COLORS.textSecondary,
   },
+  optionsText: {
+    ...FONTS.caption,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xs,
+  },
   productImg: {
     width: 60,
     height: 60,
@@ -222,8 +239,10 @@ const styles = StyleSheet.create({
   },
   priceSection: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap: SPACING.md,
     borderTopWidth: 1,
     borderColor: COLORS.glassBorder,
     paddingTop: SPACING.md,

@@ -112,7 +112,9 @@ export default function LoginScreen() {
       }
 
       await saveUser(userData);
-      router.replace('/(tabs)');
+      // Return to the page that asked for the login. There is none when the login page was opened directly.
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
     } catch (e: any) {
       setError(e?.message || 'Could not verify OTP.');
     } finally {
@@ -133,7 +135,7 @@ export default function LoginScreen() {
           <Text style={styles.subtitle}>
             {otpSent
               ? 'Enter the OTP sent to your email to continue'
-              : 'Enter your email to receive a secure OTP'}
+              : 'Log in to save products and get an email when a price drops. We send you an OTP, so you need no password.'}
           </Text>
 
         </View>
@@ -210,6 +212,10 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
+
+            <TouchableOpacity style={styles.resendBtn} onPress={() => router.dismissTo('/')} accessibilityRole="link">
+              <Text style={styles.privacyText}>Continue without logging in</Text>
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.resendBtn} onPress={() => router.push('/privacy' as any)} accessibilityRole="link">
               <Text style={styles.privacyText}>How we use your data: Privacy policy</Text>

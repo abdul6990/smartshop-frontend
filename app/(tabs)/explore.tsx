@@ -9,23 +9,30 @@ import { GlowCard } from '../../components/ui/GlowCard';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
 import { SkeletonCard } from '../../components/ui/SkeletonLoader';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { apiRequest } from '../../utils/api';
+import { apiRequest, openLoginPage } from '../../utils/api';
 import { AccountFooter } from '../../components/AccountFooter';
+import { LoginGate } from '../../components/LoginGate';
 import { LoadError, describeLoadError } from '../../components/ui/LoadError';
 import { clearUser, getUser, AppUser } from '../../utils/auth';
 
 export default function Dashboard() {
+  return (
+    <LoginGate icon="grid" title="Your dashboard" reason="Log in to see the products you track and how much their prices have dropped.">
+      <DashboardContent />
+    </LoginGate>
+  );
+}
+
+function DashboardContent() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
-  const router = useRouter();
 
   const handleLogout = async () => {
     await clearUser();
-    router.replace('/login');
+    openLoginPage();
   };
 
   const loadUser = async () => {
@@ -48,7 +55,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadUser();
-    fetchDashboard();  // Opens the login page if the customer is not logged in
+    fetchDashboard();
   }, []);
 
   const onRefresh = () => {

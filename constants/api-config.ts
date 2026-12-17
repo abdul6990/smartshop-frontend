@@ -39,6 +39,7 @@ export const API = {
 
   // Search & Analysis
   analyze: `${API_BASE_URL}/api/analyze`,
+  suggestions: `${API_BASE_URL}/api/suggestions`,
   advice: (searchId: string) => `${API_BASE_URL}/api/advice/${searchId}`,
   compare: `${API_BASE_URL}/api/compare`,
 

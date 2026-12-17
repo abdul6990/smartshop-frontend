@@ -2,10 +2,16 @@ import { router } from 'expo-router';
 import { clearUser, getAccessToken } from './auth';
 import { API_BASE_URL } from '../constants/api-config';
 
+/** Open the login page and close the pages below it, which may still show the last customer's data. */
+export function openLoginPage(reason?: 'ended' | 'deleted') {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace((reason ? `/login?reason=${reason}` : '/login') as any);
+}
+
 /** Forget the ended login and open the login page, which explains why. */
 async function askToLogIn(): Promise<never> {
   await clearUser();
-  router.replace('/login?reason=ended' as any);
+  openLoginPage('ended');
   throw new Error('Please log in to continue.');
 }
 
@@ -16,7 +22,7 @@ export async function apiRequest(
   endpoint: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: any,
-  options?: { skipAuth?: boolean }
+  options?: { skipAuth?: boolean; optionalAuth?: boolean }
 ): Promise<any> {
   try {
     // Get token from AsyncStorage
@@ -26,10 +32,11 @@ export async function apiRequest(
 
     if (!options?.skipAuth) {
       const accessToken = await getAccessToken();
-      if (!accessToken) {
+      if (accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      } else if (!options?.optionalAuth) {
         return await askToLogIn();
       }
-      headers['Authorization'] = `Bearer ${accessToken}`;
     }
 
     const url = `${API_BASE_URL}${endpoint}`;
@@ -175,12 +182,24 @@ export const alertsAPI = {
  */
 export const productsAPI = {
   /**
-   * Search for products
+   * Search for products. Anyone can search; a login gives the customer a search limit of their own.
+   * The advice is left out, because it takes several seconds more (see useAdvice).
    */
   async search(productName: string) {
-    return apiRequest('/api/search', 'POST', {
-      product_name: productName,
-    });
+    try {
+      return await apiRequest(
+        '/api/analyze',
+        'POST',
+        { product_name: productName, include_advice: false },
+        { optionalAuth: true }
+      );
+    } catch (error) {
+      // Without a connection fetch() fails with a TypeError, whose own words mean nothing to a customer.
+      if (error instanceof TypeError) {
+        throw new Error('We could not reach our server. Check your internet connection and try again.');
+      }
+      throw error;
+    }
   },
 
   /**

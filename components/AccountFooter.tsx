@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { COLORS, FONTS, RADIUS, SPACING } from '../constants/design-system';
-import { authAPI } from '../utils/api';
+import { authAPI, openLoginPage } from '../utils/api';
 import { clearUser } from '../utils/auth';
 import { SquishButton } from './ui/SquishButton';
 
@@ -30,7 +30,7 @@ export const AccountFooter: React.FC = () => {
     try {
       await authAPI.deleteAccount();
       await clearUser();
-      router.replace('/login?reason=deleted' as any);
+      openLoginPage('deleted');
     } catch {
       setError('We could not delete your account. Check your internet connection and try again.');
       setDeleting(false);

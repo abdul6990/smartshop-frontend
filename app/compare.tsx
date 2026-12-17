@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Animated, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Animated, TouchableOpacity, ActivityIndicator, Linking, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,13 +11,22 @@ import { AdviceCard } from '../components/ui/AdviceCard';
 import { AffiliateNote } from '../components/ui/AffiliateNote';
 import { PlatformBadge } from '../components/ui/PlatformBadge';
 import { SquishButton } from '../components/ui/SquishButton';
-import { API } from '../constants/api-config';
 import { useAdvice } from '../hooks/useAdvice';
+import { productsAPI } from '../utils/api';
+import { smallPicture } from '../utils/pictures';
+
+const ProductPicture: React.FC<{ uri?: string | null }> = ({ uri }) => uri ? (
+  <Image source={{ uri: smallPicture(uri) }} style={styles.productImg} resizeMode="contain" />
+) : (
+  <View style={[styles.productImg, styles.noPicture]}>
+    <Ionicons name="image-outline" size={24} color={COLORS.textMuted} />
+  </View>
+);
 
 export default function CompareScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const productName = params.product_name || "Search a product first";
+  const productName = String(params.product_name || "Search a product first");
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any[]>([]);
@@ -41,17 +50,12 @@ export default function CompareScreen() {
 
   const fetchComparison = async () => {
     try {
-      // Call the real analyze endpoint to get comparison data
-      const res = await fetch(API.analyze, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_name: productName, include_advice: false }),
-      });
-      const result = await res.json();
+      const result = await productsAPI.search(productName);
       
       if (result.best_5_products && result.best_5_products.length > 0) {
-        // Transform results into comparison format
-        const comparison = result.best_5_products.filter((item: any) => item.in_stock !== false).map((item: any) => {
+        // Only prices of the same model and storage say which store is cheaper
+        const offers = result.best_5_products.filter((item: any) => item.in_stock !== false && item.same_model !== false);
+        const comparison = offers.map((item: any) => {
           const price = typeof item.price === 'number' ? item.price :
             parseFloat(String(item.price).replace(/[₹,\s]/g, '')) || 0;
           return {
@@ -61,6 +65,7 @@ export default function CompareScreen() {
             url: item.url || '',
             buy_url: item.buy_url || item.url || '',
             name: item.name || item.title || productName,
+            image_url: item.image_url,
             saved: Boolean(item.saved),
           };
         }).filter((item: any) => item.price > 0)
@@ -69,10 +74,10 @@ export default function CompareScreen() {
         setData(comparison);
         loadAdvice(result); // Not awaited, so the prices appear now
       } else {
-        setError(result.detail || 'No products found for comparison.');
+        setError('No products found for comparison.');
       }
-    } catch (e) {
-      setError('Failed to fetch comparison. Is the server running?');
+    } catch (e: any) {
+      setError(e?.message || 'We could not load the comparison. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -112,9 +117,7 @@ export default function CompareScreen() {
         </View>
         <View style={styles.centerBox}>
           <Ionicons name="alert-circle-outline" size={48} color={COLORS.textMuted} />
-          <Text style={{ color: COLORS.textMuted, ...FONTS.body, marginTop: SPACING.md }}>
-            {error || 'No comparison data available'}
-          </Text>
+          <Text style={styles.errorText}>{error || 'We found no price to compare for this product.'}</Text>
         </View>
       </SafeAreaView>
     );
@@ -139,8 +142,7 @@ export default function CompareScreen() {
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={styles.productTitle}>{productName}</Text>
-
-        <AdviceCard title="AI Recommendation" advice={advice} />
+        <Text style={styles.sameModelNote}>The same model and storage. Only the colour may differ.</Text>
 
         {/* BIG PULSING BEST DEAL CARD */}
         <Text style={styles.sectionTitle}>🏆 Best Deal Available</Text>
@@ -150,6 +152,10 @@ export default function CompareScreen() {
             intensity={0.4}
             style={styles.bestDealCard}
           >
+            <View style={styles.offerRow}>
+              <ProductPicture uri={bestDeal.image_url} />
+              <Text style={styles.offerName} numberOfLines={2}>{bestDeal.name}</Text>
+            </View>
             <View style={styles.bestDealRow}>
               <View>
                 <View style={styles.row}>
@@ -169,18 +175,22 @@ export default function CompareScreen() {
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFillObject}
                 />
-                <Text style={styles.buyNowText}>Buy Now</Text>
+                <Text style={styles.buyNowText}>View on {bestDeal.platform}</Text>
                 <Ionicons name="open-outline" size={18} color="#FFF" />
               </SquishButton>
             </View>
             <View style={[styles.badgeLine, { backgroundColor: COLORS.genuineBargain + '30' }]}>
               <Ionicons name="sparkles" size={14} color={COLORS.genuineBargain} />
               <Text style={[styles.badgeLineText, { color: COLORS.genuineBargain }]}>
-                Lowest price found across {platformCount} {platformCount === 1 ? 'platform' : 'platforms'}!
+                {data.length === 1 ? 'The only price we found for this model'
+                  : data.every((item) => item.price === bestDeal.price) ? `All ${data.length} prices are the same`
+                  : `Lowest of ${data.length} prices from ${platformCount === 1 ? bestDeal.platform : `${platformCount} stores`}`}
               </Text>
             </View>
           </GlowCard>
         </Animated.View>
+
+        <AdviceCard title="AI Recommendation" advice={advice} />
 
         {/* HORIZONTAL BAR CHART COMPARISON */}
         <Text style={[styles.sectionTitle, { marginTop: SPACING.xxl }]}>📊 Price Breakdown</Text>
@@ -188,10 +198,14 @@ export default function CompareScreen() {
           <View style={styles.chartContainer}>
             {data.map((item, index) => {
               const widthPercent = Math.max((item.price / maxPrice) * 100, 20);
-              const isBest = index === 0;
+              const isBest = item.price === bestDeal.price;
 
               return (
-                <TouchableOpacity key={index} onPress={() => { if (item.buy_url) Linking.openURL(item.buy_url); }} activeOpacity={0.7}>
+                <TouchableOpacity key={index} onPress={() => { if (item.buy_url) Linking.openURL(item.buy_url); }} activeOpacity={0.7} accessibilityRole="link">
+                  <View style={styles.offerRow}>
+                    <ProductPicture uri={item.image_url} />
+                    <Text style={styles.offerName} numberOfLines={2}>{item.name}</Text>
+                  </View>
                   <View style={styles.chartRow}>
                     <View style={styles.chartPlatformInfo}>
                       <PlatformBadge platform={item.platform} />
@@ -227,7 +241,8 @@ export default function CompareScreen() {
 const styles = StyleSheet.create({
   savedNote: { ...FONTS.caption, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.md },
   container: { flex: 1, backgroundColor: COLORS.bg },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  errorText: { ...FONTS.body, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.md },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -250,7 +265,12 @@ const styles = StyleSheet.create({
   headerTitle: { ...FONTS.h3, color: COLORS.textPrimary, flex: 1, textAlign: 'center' },
 
   scrollContent: { ...PAGE_WIDTH, padding: SPACING.lg, paddingBottom: 100 },
-  productTitle: { ...FONTS.h2, color: COLORS.textPrimary, marginBottom: SPACING.xl },
+  productTitle: { ...FONTS.h2, color: COLORS.textPrimary },
+  sameModelNote: { ...FONTS.bodySmall, color: COLORS.textSecondary, marginTop: SPACING.xs, marginBottom: SPACING.lg },
+  offerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
+  offerName: { ...FONTS.bodySmall, flex: 1, color: COLORS.textPrimary },
+  productImg: { width: 48, height: 48, borderRadius: RADIUS.sm, backgroundColor: '#FFF' },
+  noPicture: { backgroundColor: COLORS.bgElevated, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { ...FONTS.h3, color: COLORS.textPrimary, marginBottom: SPACING.md },
 
   bestDealCard: {
@@ -258,8 +278,10 @@ const styles = StyleSheet.create({
   },
   bestDealRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap: SPACING.md,
     marginBottom: SPACING.md,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },

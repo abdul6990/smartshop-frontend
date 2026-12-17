@@ -30,7 +30,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
     lines: [
       'To log you in, show your wishlist, and tell you when a price drops.',
       'We do not sell your data, and the app has no advertising trackers.',
-      'We use your internet address for a short time to stop misuse, such as too many searches.',
+      'We use your internet address, or your account if you are logged in, for a short time to stop misuse, such as too many searches.',
     ],
   },
   {
