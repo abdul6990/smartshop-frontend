@@ -191,6 +191,10 @@ function WishlistItems() {
               setSelectedProduct(item);
             }}
             disabled={deleting === item.id}
+            // The card holds other buttons, so it is only for pointer taps.
+            // Keyboards and screen readers open the details with the product name below.
+            accessible={false}
+            tabIndex={-1}
             {...(Platform.OS === 'web' && {
               onClick: (e: any) => {
                 e.preventDefault();
@@ -209,7 +213,13 @@ function WishlistItems() {
                   </View>
                 )}
                 <View style={styles.headerInfo}>
-                  <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+                  <Pressable
+                    onPress={() => setSelectedProduct(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show details for ${item.name}`}
+                  >
+                    <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+                  </Pressable>
                   <View style={styles.row}>
                     <PlatformBadge platform={item.platform} />
                     <Text style={styles.brandText}>{item.brand}</Text>
@@ -221,6 +231,8 @@ function WishlistItems() {
                     handleRemoveItem(item.id, item.name);
                   }}
                   disabled={deleting === item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.name} from wishlist`}
                   style={({pressed}) => [
                     styles.deleteBtn,
                     {opacity: pressed ? 0.6 : 1}
@@ -329,6 +341,9 @@ function WishlistItems() {
         <Pressable 
           style={styles.modalOverlay} 
           onPress={() => setSelectedProduct(null)}
+          // Only for pointer taps; keyboards use the Close button or the Escape key
+          accessible={false}
+          tabIndex={-1}
           {...(Platform.OS === 'web' && {
             onClick: () => setSelectedProduct(null)
           } as any)}
@@ -336,6 +351,8 @@ function WishlistItems() {
           <Pressable 
             style={styles.modalContent}
             onPress={(e) => e.stopPropagation()}
+            accessible={false}
+            tabIndex={-1}
             {...(Platform.OS === 'web' && {
               onClick: (e: any) => e.stopPropagation()
             } as any)}
@@ -345,6 +362,8 @@ function WishlistItems() {
                 <Text style={styles.modalTitle}>{selectedProduct?.name}</Text>
                 <Pressable 
                   onPress={() => setSelectedProduct(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
                   {...(Platform.OS === 'web' && {
                     onClick: () => setSelectedProduct(null)
                   } as any)}
@@ -416,7 +435,7 @@ function WishlistItems() {
               </View>
 
               {selectedProduct?.url ? (
-                <SquishButton onPress={() => Linking.openURL(selectedProduct.buy_url)} style={{ marginTop: SPACING.lg }}>
+                <SquishButton onPress={() => Linking.openURL(selectedProduct.buy_url)} style={{ marginTop: SPACING.lg }} accessibilityRole="link">
                   <Text style={{ color: COLORS.textPrimary, fontWeight: '600' }}>View on {selectedProduct.platform}</Text>
                 </SquishButton>
               ) : null}

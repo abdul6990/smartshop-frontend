@@ -100,7 +100,7 @@ function TrackForm() {
 
         {/* PRICE HISTORY */}
         <Text style={styles.sectionTitle}>Price History</Text>
-        <GlowCard noPadding style={styles.graphCardOuter} intensity={0.2} glowColor={COLORS.gradientCool[0]}>
+        <GlowCard noPadding style={styles.graphCardOuter} intensity={0.2} glowColor={COLORS.cyan}>
            <View style={styles.graphCardInner}>
               <Text style={styles.settingSub}>Price history starts when you add this product to your wishlist.</Text>
            </View>

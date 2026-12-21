@@ -91,7 +91,7 @@ function DashboardContent() {
             <Text style={styles.greeting}>Welcome back,</Text>
             <Text style={styles.nameText}>{displayName}</Text>
           </View>
-          <TouchableOpacity onPress={handleLogout} style={{ padding: 8, backgroundColor: COLORS.bgCard, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.glassBorder }}>
+          <TouchableOpacity onPress={handleLogout} accessibilityRole="button" accessibilityLabel="Log out" style={{ padding: 8, backgroundColor: COLORS.bgCard, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.glassBorder }}>
             <Ionicons name="log-out-outline" size={20} color={COLORS.error} />
           </TouchableOpacity>
         </View>
@@ -127,13 +127,13 @@ function DashboardContent() {
                 </View>
               </GlowCard>
 
-              <GlowCard glowColor={COLORS.gradientCool[0]} style={styles.bentoBoxSmall} noPadding>
+              <GlowCard glowColor={COLORS.cyan} style={styles.bentoBoxSmall} noPadding>
                 <View style={[styles.statInner, styles.horizontalInner]}>
                   <View>
                     <Text style={styles.statLabel}>Drops</Text>
                     <AnimatedCounter value={stats.price_drops} style={styles.statValue} />
                   </View>
-                  <Ionicons name="trending-down-outline" size={24} color={COLORS.gradientCool[0]} />
+                  <Ionicons name="trending-down-outline" size={24} color={COLORS.cyan} />
                 </View>
               </GlowCard>
             </View>

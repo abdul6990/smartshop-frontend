@@ -39,6 +39,8 @@ export const COLORS = {
   error:         '#EF4444',
   errorGlow:     '#EF444440',
   info:          '#3B82F6',
+  // Bright cyan for icons and glows on dark cards (the first colour of gradientCool before it was darkened)
+  cyan:          '#06B6D4',
 
   // Deal Signals
   genuineBargain:  '#10B981',
