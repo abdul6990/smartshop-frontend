@@ -88,13 +88,13 @@ export default function CompareScreen() {
       <SafeAreaView style={styles.container}>
         <MeshGradientBG />
         <View style={styles.header}>
-          <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+          <SquishButton onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Go back">
             <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
           </SquishButton>
           <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
           <View style={{ width: 40 }} />
         </View>
-        <View style={styles.centerBox}>
+        <View style={styles.centerBox} accessibilityRole="alert">
           <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
           <Text style={{ color: COLORS.textSecondary, ...FONTS.body, marginTop: SPACING.md }}>
             Checking prices on the stores...
@@ -109,13 +109,13 @@ export default function CompareScreen() {
       <SafeAreaView style={styles.container}>
         <MeshGradientBG />
         <View style={styles.header}>
-          <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+          <SquishButton onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Go back">
             <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
           </SquishButton>
           <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
           <View style={{ width: 40 }} />
         </View>
-        <View style={styles.centerBox}>
+        <View style={styles.centerBox} accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={48} color={COLORS.textMuted} />
           <Text style={styles.errorText}>{error || 'We found no price to compare for this product.'}</Text>
         </View>
@@ -133,7 +133,7 @@ export default function CompareScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+        <SquishButton onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </SquishButton>
         <Text style={styles.headerTitle} numberOfLines={1}>Compare Prices</Text>
@@ -167,11 +167,11 @@ export default function CompareScreen() {
                 </View>
               </View>
 
-              <SquishButton style={styles.buyNowBtn} onPress={() => {
+              <SquishButton style={styles.buyNowBtn} accessibilityRole="link" onPress={() => {
                 if (bestDeal.buy_url) Linking.openURL(bestDeal.buy_url);
               }}>
                 <LinearGradient
-                  colors={['#10B981', '#06B6D4']}
+                  colors={COLORS.gradientSuccess}
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFillObject}
                 />
@@ -215,7 +215,7 @@ export default function CompareScreen() {
                     <View style={styles.barTrack}>
                       <Animated.View style={[styles.barFill, { width: `${widthPercent}%` }]}>
                         <LinearGradient
-                          colors={isBest ? ['#10B981', '#06B6D4'] : COLORS.gradientPrimary}
+                          colors={isBest ? COLORS.gradientSuccess : COLORS.gradientPrimary}
                           start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                           style={StyleSheet.absoluteFillObject}
                         />

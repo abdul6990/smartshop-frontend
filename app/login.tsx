@@ -154,6 +154,7 @@ export default function LoginScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               editable={!loading && !otpSent}
+              accessibilityLabel="Email address"
             />
 
             {otpSent ? (
@@ -175,8 +176,9 @@ export default function LoginScreen() {
               </>
             ) : null}
 
-            {info ? <Text style={styles.infoText}>{info}</Text> : null}
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {/* Alerts, so screen readers read them out as soon as they appear */}
+            {info ? <Text style={styles.infoText} accessibilityRole="alert">{info}</Text> : null}
+            {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
 
             <SquishButton
               style={styles.primaryBtn}
@@ -196,6 +198,7 @@ export default function LoginScreen() {
               <View style={styles.secondaryActions}>
                 <TouchableOpacity
                   style={styles.resendBtn}
+                  accessibilityRole="button"
                   onPress={() => {
                     setOtp('');
                     setOtpSent(false);
@@ -207,7 +210,7 @@ export default function LoginScreen() {
                   <Text style={styles.resendText}>Use different email</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.resendBtn} onPress={handleRequestOtp} disabled={loading}>
+                <TouchableOpacity style={styles.resendBtn} onPress={handleRequestOtp} disabled={loading} accessibilityRole="button">
                   <Text style={styles.resendText}>Resend OTP</Text>
                 </TouchableOpacity>
               </View>

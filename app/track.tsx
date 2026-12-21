@@ -80,7 +80,7 @@ function TrackForm() {
       
       {/* Header */}
       <View style={styles.header}>
-        <SquishButton onPress={() => router.back()} style={styles.backBtn}>
+        <SquishButton onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </SquishButton>
         <Text style={styles.headerTitle} numberOfLines={1}>Product Tracking</Text>

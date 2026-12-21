@@ -16,11 +16,13 @@ export const COLORS = {
   bgGlassMed:   'rgba(255, 255, 255, 0.10)',
 
   // Primary Gradients
+  // gradientPrimary, gradientSuccess and gradientCool sit behind white button text,
+  // so both ends stay dark enough for it (at least 4.5:1).
   gradientPrimary:  ['#7C3AED', '#2563EB'] as const,
   gradientAccent:   ['#EC4899', '#8B5CF6'] as const,
-  gradientSuccess:  ['#10B981', '#06B6D4'] as const,
+  gradientSuccess:  ['#047857', '#0E7490'] as const,
   gradientWarning:  ['#F59E0B', '#EF4444'] as const,
-  gradientCool:     ['#06B6D4', '#3B82F6'] as const,
+  gradientCool:     ['#0E7490', '#1D4ED8'] as const,
   gradientHot:      ['#F43F5E', '#EC4899'] as const,
 
   // Text

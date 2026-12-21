@@ -118,7 +118,7 @@ function AlertList() {
                     
                     <View style={styles.footer}>
                       <Text style={styles.timeText}>{new Date(alert.created_at).toLocaleDateString()}</Text>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL(alert.buy_url || alert.product_url)}>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL(alert.buy_url || alert.product_url)} accessibilityRole="link">
                         <Text style={styles.actionText}>View on {alert.platform_name}</Text>
                       </TouchableOpacity>
                     </View>

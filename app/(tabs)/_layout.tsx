@@ -39,7 +39,7 @@ function TabBar({ state, descriptors, navigation }: any) {
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? options.title}
               onPress={onPress}
               style={styles.tabItem}
             >
@@ -91,6 +91,18 @@ export default function TabLayout() {
         name="wishlist"
         options={{
           title: 'Wishlist',
+        }}
+      />
+      <Tabs.Screen
+        name="deals"
+        options={{
+          title: 'Hot Deals',
+        }}
+      />
+      <Tabs.Screen
+        name="alerts"
+        options={{
+          title: 'Alerts',
         }}
       />
     </Tabs>

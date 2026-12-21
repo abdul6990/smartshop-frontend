@@ -178,7 +178,7 @@ export default function SearchScreen() {
           {/* Search Input */}
           <GlowCard noPadding style={styles.searchContainer} glowColor={COLORS.info} intensity={0.15}>
             <View style={styles.searchInner}>
-              <TouchableOpacity onPress={() => handleSearch()} disabled={loading}>
+              <TouchableOpacity onPress={() => handleSearch()} disabled={loading} accessibilityRole="button" accessibilityLabel="Search">
                 <Ionicons name="search" size={24} color={COLORS.info} />
               </TouchableOpacity>
               <TextInput
@@ -192,7 +192,7 @@ export default function SearchScreen() {
                 selectionColor={COLORS.info}
               />
               {query.length > 0 && (
-                <TouchableOpacity onPress={() => setQuery('')}>
+                <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
                   <Ionicons name="close-circle" size={20} color={COLORS.textMuted} />
                 </TouchableOpacity>
               )}
@@ -216,7 +216,8 @@ export default function SearchScreen() {
           {/* Results Area */}
           <View style={styles.resultsArea}>
             {loading ? (
-              <View style={styles.centerBox}>
+              <View style={styles.centerBox} accessibilityRole="alert">
+                {/* An alert, so screen readers say that the search has started */}
                 <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
                 <Text style={styles.loadingText}>Checking prices on the stores...</Text>
                 <Text style={styles.loadingSubtext}>Flipkart, Myntra and Vijay Sales</Text>
@@ -229,6 +230,10 @@ export default function SearchScreen() {
                       key={option}
                       onPress={() => setSortBy(option)}
                       style={[styles.filterChip, option === sortBy && styles.filterChipActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: option === sortBy }}
+                      // Browsers ignore "selected" on a button, so the web reads "pressed" instead
+                      aria-pressed={option === sortBy}
                     >
                       <Text style={[styles.filterText, option === sortBy && styles.filterTextActive]}>{option}</Text>
                     </TouchableOpacity>
@@ -321,13 +326,14 @@ export default function SearchScreen() {
                               },
                             });
                           }}
+                          accessibilityLabel={`Add ${item.name || item.title} to wishlist`}
                         >
                           <Ionicons name="heart-outline" size={18} color={COLORS.textPrimary} />
                           <Text style={styles.trackText}>Wishlist</Text>
                         </SquishButton>
 
                         {item.url ? (
-                          <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.buy_url || item.url)}>
+                          <SquishButton style={styles.buyBtn} onPress={() => openProductUrl(item.buy_url || item.url)} accessibilityRole="link">
                             <LinearGradient
                               colors={COLORS.gradientCool}
                               style={StyleSheet.absoluteFillObject}
@@ -365,7 +371,7 @@ export default function SearchScreen() {
                 <Text style={styles.sectionTitle}>Also check these stores</Text>
                 <Text style={styles.otherStoresNote}>These stores do not share prices with us. Open them to see the price.</Text>
                 {otherStores.map((store) => (
-                  <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.buy_url || store.url)}>
+                  <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.buy_url || store.url)} accessibilityRole="link">
                     <PlatformBadge platform={store.platform} />
                     <Text style={styles.otherStoreText} numberOfLines={1}>
                       {store.exact ? `${store.platform}: ${store.title}` : store.title}

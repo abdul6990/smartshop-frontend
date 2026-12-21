@@ -110,7 +110,7 @@ export default function Deals() {
                   </Text>
                 </View>
                 
-                <SquishButton style={styles.grabButton} onPress={() => { if (deal.product_url) Linking.openURL(deal.buy_url || deal.product_url); }}>
+                <SquishButton style={styles.grabButton} accessibilityRole="link" onPress={() => { if (deal.product_url) Linking.openURL(deal.buy_url || deal.product_url); }}>
                   <LinearGradient
                     colors={isGenuine ? COLORS.gradientSuccess : COLORS.gradientPrimary}
                     style={StyleSheet.absoluteFillObject}
