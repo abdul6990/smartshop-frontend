@@ -65,7 +65,8 @@ function WishlistItems() {
           added_at: item.added_at,
           product_id: item.product_id,
           image_url: item.image_url || item.product_image,
-          brand: item.product_brand
+          brand: item.product_brand,
+          trackable: item.trackable !== false,
         }));
         
         console.log('Formatted wishlist items:', formattedItems);
@@ -244,6 +245,29 @@ function WishlistItems() {
                 </Pressable>
               </View>
 
+              {!item.trackable ? (
+                <View style={styles.untrackedBox}>
+                  <Text style={styles.untrackedText}>
+                    We can’t check this price. Remove it and add it again from a search.
+                  </Text>
+                  <Pressable
+                    onPress={() => handleRemoveItem(item.id, item.name)}
+                    disabled={deleting === item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.name} from wishlist`}
+                    style={({ pressed }) => [styles.removeBtn, { opacity: pressed ? 0.6 : 1 }]}
+                    {...(Platform.OS === 'web' && {
+                      onClick: (e: any) => {
+                        e.preventDefault();
+                        e.stopPropagation();  // Do not open the details as well
+                        handleRemoveItem(item.id, item.name);
+                      }
+                    } as any)}
+                  >
+                    <Text style={styles.removeText}>Remove</Text>
+                  </Pressable>
+                </View>
+              ) : (
               <View style={styles.priceRow}>
                 <View>
                   <Text style={styles.currentPrice}>{item.price > 0 ? `₹${item.price.toLocaleString('en-IN')}` : 'No price yet'}</Text>
@@ -270,6 +294,7 @@ function WishlistItems() {
                   )}
                 </View>
               </View>
+              )}
             </GlowCard>
           </Pressable>
         ))}
@@ -505,6 +530,30 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
     borderTopWidth: 1,
     borderColor: COLORS.glassBorder,
+  },
+  untrackedBox: {
+    gap: SPACING.md,
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderColor: COLORS.glassBorder,
+  },
+  untrackedText: {
+    ...FONTS.bodySmall,
+    color: COLORS.textSecondary,
+  },
+  removeBtn: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.error,
+  },
+  removeText: {
+    ...FONTS.button,
+    color: COLORS.error,
   },
   currentPrice: {
     ...FONTS.price,
