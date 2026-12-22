@@ -50,6 +50,7 @@ export default function SearchScreen() {
   const latestSearch = useRef(0);
   const shownSearch = useRef(''); // The search box may already hold other words than the results
   const [otherStores, setOtherStores] = useState<any[]>([]);
+  const [isExact, setIsExact] = useState(true); // False when the results are only similar products
   const [sortBy, setSortBy] = useState<SortOption>('Best choice');
   const [suggestions, setSuggestions] = useState<any[] | null>(null); // null until the server answers
 
@@ -106,7 +107,9 @@ export default function SearchScreen() {
       const data = await productsAPI.search(searchTerm);
       if (thisSearch !== latestSearch.current) return; // The customer has searched again
 
-      setOtherStores(Array.isArray(data?.other_store_links) ? data.other_store_links : []);
+      const links: any[] = Array.isArray(data?.other_store_links) ? data.other_store_links : [];
+      setOtherStores(links);
+      setIsExact(data?.exact_match !== false);
 
       const rawProducts = Array.isArray(data?.best_5_products)
         ? data.best_5_products
@@ -122,7 +125,9 @@ export default function SearchScreen() {
         loadAdvice(data); // Not awaited, so the products appear now
       } else {
         setResults([]);
-        setError(`We found no price for “${searchTerm}”. Check the spelling, or try another product.`);
+        if (!links.some((link) => link.exact)) {
+          setError(`We did not find “${searchTerm}” in the stores. Check the spelling, or try another product.`);
+        }
       }
     } catch (e: any) {
       if (thisSearch !== latestSearch.current) return;
@@ -151,7 +156,10 @@ export default function SearchScreen() {
   };
 
   // Once the customer has searched, the results need the space more than the welcome text.
-  const showWelcome = !loading && !error && results.length === 0;
+  const showWelcome = !loading && !error && results.length === 0 && otherStores.length === 0;
+  const notice = error ?? (results.length > 0 && !isExact
+    ? `We did not find “${shownSearch.current}” itself. These are the closest products.`
+    : null);
   const bestChoice = results[0];
   const sameModel = results.filter((item) => item.same_model !== false);
 
@@ -199,12 +207,12 @@ export default function SearchScreen() {
             </View>
           </GlowCard>
 
-          {!loading && error ? (
+          {!loading && notice ? (
             <View style={styles.notice} accessibilityRole="alert">
               <Ionicons name="alert-circle-outline" size={20} color={COLORS.warning} />
               <View style={styles.noticeBody}>
-                <Text style={styles.noticeText}>{error}</Text>
-                {/log in/i.test(error) && ( // The server asks for it when too many people share one connection
+                <Text style={styles.noticeText}>{notice}</Text>
+                {error && /log in/i.test(error) && ( // The server asks for it when too many people share one connection
                   <TouchableOpacity onPress={() => { setError(null); router.push('/login'); }} accessibilityRole="link">
                     <Text style={styles.noticeLink}>Log in</Text>
                   </TouchableOpacity>
@@ -219,8 +227,8 @@ export default function SearchScreen() {
               <View style={styles.centerBox} accessibilityRole="alert">
                 {/* An alert, so screen readers say that the search has started */}
                 <ActivityIndicator size="large" color={COLORS.gradientPrimary[0]} />
-                <Text style={styles.loadingText}>Checking prices on the stores...</Text>
-                <Text style={styles.loadingSubtext}>Flipkart, Myntra and Vijay Sales</Text>
+                <Text style={styles.loadingText}>Searching the stores live...</Text>
+                <Text style={styles.loadingSubtext}>We read each price on the store’s own page</Text>
               </View>
             ) : results.length > 0 ? (
               <View style={styles.grid}>
@@ -368,14 +376,14 @@ export default function SearchScreen() {
 
             {!loading && otherStores.length > 0 && (
               <View style={styles.otherStores}>
-                <Text style={styles.sectionTitle}>Also check these stores</Text>
+                <Text style={styles.sectionTitle}>
+                  {results.length > 0 ? 'Also check these stores' : error ? 'Look in these stores' : 'Found at these stores'}
+                </Text>
                 <Text style={styles.otherStoresNote}>These stores do not share prices with us. Open them to see the price.</Text>
                 {otherStores.map((store) => (
                   <TouchableOpacity key={store.platform} style={styles.otherStoreRow} onPress={() => openProductUrl(store.buy_url || store.url)} accessibilityRole="link">
                     <PlatformBadge platform={store.platform} />
-                    <Text style={styles.otherStoreText} numberOfLines={1}>
-                      {store.exact ? `${store.platform}: ${store.title}` : store.title}
-                    </Text>
+                    <Text style={styles.otherStoreText} numberOfLines={2}>{store.platform}: {store.title}</Text>
                     <Ionicons name="open-outline" size={16} color={COLORS.info} />
                   </TouchableOpacity>
                 ))}
@@ -383,8 +391,8 @@ export default function SearchScreen() {
             )}
             {!loading && <AffiliateNote items={[...results, ...otherStores]} />}
 
-            {/* Suggested searches */}
-            {!loading && results.length === 0 && suggestions?.length !== 0 && (
+            {/* Suggested searches, only before the first search: afterwards they would look like its results */}
+            {showWelcome && suggestions?.length !== 0 && (
               <View style={styles.trendingSection}>
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle}>Try These Searches</Text>
@@ -500,7 +508,7 @@ const styles = StyleSheet.create({
   cyanPriceBadge: { backgroundColor: COLORS.info + '25', paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.info },
   cyanPriceText: { ...FONTS.priceSm, color: COLORS.info },
   
-  actionsRow: { flexDirection: 'row', gap: SPACING.md },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md }, // "View on Marks & Spencer" needs a line of its own on a phone
   trackBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: RADIUS.md, backgroundColor: COLORS.bgGlass, borderWidth: 1, borderColor: COLORS.glassBorder },
   trackText: { ...FONTS.button, color: COLORS.textPrimary },
   buyBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.md, overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 16 },

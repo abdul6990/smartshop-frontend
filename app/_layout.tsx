@@ -27,7 +27,7 @@ SplashScreen.preventAutoHideAsync();
 /** What people see when somebody shares a link to the app, and in search results. */
 const TITLE = 'SmartShop AI: real prices, and whether to buy or wait';
 const DESCRIPTION =
-  'Search a product to see its real price on Flipkart, Myntra and Vijay Sales, whether the discount is genuine, and if you should buy now or wait.';
+  'Search any product to see its real price on Indian stores, whether the discount is genuine, and if you should buy now or wait.';
 const SHARE_PICTURE = 'https://smartshop-frontend-mu.vercel.app/share.png'; // public/share.png; must be a full address
 
 export default function RootLayout() {

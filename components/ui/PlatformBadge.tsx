@@ -29,7 +29,7 @@ const getColor = (platform?: string) =>
 
 const getInitials = (platform?: string) => {
   const value = platform || 'Unknown';
-  const words = value.split(' ');
+  const words = value.split(' ').filter((word) => /\w/.test(word)); // "Marks & Spencer" is MS
   return words.length > 1
     ? words.map(w => w[0]).join('').toUpperCase().slice(0, 2)
     : value.slice(0, 2).toUpperCase();
